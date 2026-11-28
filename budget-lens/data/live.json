@@ -144,7 +144,7 @@
      "inflation": 6.09
     }
    ],
-   "fetched_at": "2026-11-28T05:26:24+00:00"
+   "fetched_at": "2026-11-28T09:37:13+00:00"
   },
   "unemployment": {
    "label": "Unemployment rate, current weekly status, age 15+, All India (PLFS monthly), %",
@@ -215,7 +215,7 @@
      "value": 4.9
     }
    ],
-   "fetched_at": "2026-11-28T05:26:24+00:00"
+   "fetched_at": "2026-11-28T09:37:13+00:00"
   },
   "iip": {
    "label": "Index of Industrial Production, general (base 2022-23), growth %",
@@ -299,9 +299,9 @@
      "growth": 6.7
     }
    ],
-   "fetched_at": "2026-11-28T05:26:24+00:00"
+   "fetched_at": "2026-11-28T09:37:13+00:00"
   }
  },
- "updated_at": "2026-11-28T05:26:24+00:00",
+ "updated_at": "2026-11-28T09:37:13+00:00",
  "attribution": "Ministry of Statistics and Programme Implementation (MoSPI) / National Statistics Office, Government of India. Fetched from api.mospi.gov.in."
 }
