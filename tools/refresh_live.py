@@ -95,25 +95,47 @@ def fetch_iip():
     return {'label': 'Index of Industrial Production, general (base 2022-23), growth %', 'latest': pts[-1], 'series': pts[-12:]}
 
 
+def load_existing():
+    """Last good copy, or an empty structure if the file is missing or damaged."""
+    try:
+        live = json.loads(OUT.read_text(encoding='utf-8'))
+        if isinstance(live, dict) and isinstance(live.get('sources'), dict):
+            return live
+    except (OSError, ValueError):
+        pass
+    return {'sources': {}}
+
+
 def main():
-    live = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
-    live.setdefault('sources', {})
+    live = load_existing()
     live['sources'] = {k: v for k, v in live['sources'].items() if k in ('cpi', 'unemployment', 'iip')}
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
-    ok = 0
+    ok, changed, failed = 0, False, []
     for key, fn in (('cpi', fetch_cpi), ('unemployment', fetch_unemployment), ('iip', fetch_iip)):
         try:
             res = fn()
-            res['fetched_at'] = now
-            live['sources'][key] = res
             ok += 1
-            print(f'[{key}] latest: {res["latest"].get("month")} {res["latest"].get("year")}')
+            old = live['sources'].get(key, {})
+            old_data = {k: v for k, v in old.items() if k != 'fetched_at'}
+            if old_data != res:
+                # Dates move only when the figures change, so "last refreshed" stays truthful
+                # and the scheduled job makes no commit when nothing is new.
+                res['fetched_at'] = now
+                live['sources'][key] = res
+                changed = True
+                print(f'[{key}] new data: {res["latest"].get("month")} {res["latest"].get("year")}')
+            else:
+                print(f'[{key}] unchanged: {res["latest"].get("month")} {res["latest"].get("year")}')
         except Exception as exc:
+            failed.append(key)
             print(f'[{key}] failed, keeping last good copy: {exc}', file=sys.stderr)
-    live['updated_at'] = now
-    live['attribution'] = 'Ministry of Statistics and Programme Implementation (MoSPI) / National Statistics Office, Government of India. Fetched from api.mospi.gov.in.'
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(live, ensure_ascii=False, indent=1), encoding='utf-8')
+    if changed or not OUT.exists():
+        live['updated_at'] = now
+        live['attribution'] = 'Ministry of Statistics and Programme Implementation (MoSPI) / National Statistics Office, Government of India. Fetched from api.mospi.gov.in.'
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        OUT.write_text(json.dumps(live, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    if failed:
+        print('WARNING: could not refresh: ' + ', '.join(failed), file=sys.stderr)
     return 0 if ok else 1
 
 

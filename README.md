@@ -6,12 +6,13 @@ Created by Dr Sulaxan Jadhav.
 
 ## Run it
 
-Open `budget-lens/index.html` in a browser. It needs no server, account or installation.
+Open `budget-lens/index.html` in a browser. It needs no account or installation. To see the "Latest official numbers" panel, serve the folder over the web (GitHub Pages, or `python -m http.server` inside `budget-lens/`), because browsers block reading `data/live.json` from a file opened directly.
 
 ## How it works
 
 - 6,000 model households calibrated to MoSPI's HCES 2023-24 published tables, scaled to 142 crore people, with a top-income correction calibrated to income-tax collections.
-- Union Budget 2025-26 income-tax rules (new regime) and GST rates from 22 September 2025.
+- Union Budget 2025-26 income-tax rules (new regime, and the old regime with deductions; each earner pays under the cheaper one), surcharge with marginal relief, and GST rates from 22 September 2025.
+- Economy-wide effects (GDP, jobs, prices) from published Indian multipliers, and the latest official CPI, unemployment and industrial-output figures from MoSPI, refreshed monthly.
 - Free grain (PDS), MGNREGA, PM-KISAN and new cash transfers.
 - Optional behavioural responses (price elasticities) and partial pass-through of tax changes to prices.
 - A validation panel compares model results with published figures.

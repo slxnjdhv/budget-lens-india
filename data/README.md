@@ -13,7 +13,7 @@ Assumptions the prototype adds on top, all listed in the app's Economist view:
 - household size of 4.4 (rural) and 3.9 (urban)
 - a saving rate that rises with spending
 - Engel-curve slopes for spending shares
-- a top-income correction, Pareto α = 1.4 on the top 3%
+- a top-income correction, Pareto α = 1.5 on the top 3%
 
 ## Next step: household-level microdata (needs you)
 
