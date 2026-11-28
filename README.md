@@ -1,0 +1,35 @@
+# Budget Lens India
+
+An open-source simulator of Indian income tax, GST, fuel taxes and welfare schemes. Change a policy and see who gains, who loses, and what it costs the government, by income decile, with uncertainty ranges. Available in English and Hindi.
+
+Created by Dr Sulaxan Jadhav.
+
+## Run it
+
+Open `budget-lens/index.html` in a browser. It needs no server, account or installation.
+
+## How it works
+
+- 6,000 model households calibrated to MoSPI's HCES 2023-24 published tables, scaled to 142 crore people, with a top-income correction calibrated to income-tax collections.
+- Union Budget 2025-26 income-tax rules (new regime) and GST rates from 22 September 2025.
+- Free grain (PDS), MGNREGA, PM-KISAN and new cash transfers.
+- Optional behavioural responses (price elasticities) and partial pass-through of tax changes to prices.
+- A validation panel compares model results with published figures.
+
+The full method is listed inside the app (Economist view). A methods paper is in preparation.
+
+## Repository layout
+
+| Folder | Contents |
+|---|---|
+| `budget-lens/` | The simulator (single HTML file) |
+| `data/` | Published figures used for calibration, and notes on data sources |
+| `tools/` | Scripts, such as importing reviewed Hindi translations |
+
+## Licence
+
+Code: GNU AGPL-3.0 (see LICENSE). Name: see TRADEMARKS.md. Data credits: see NOTICE.
+
+## Cite
+
+Jadhav, Sulaxan (2026). *Budget Lens India: an open microsimulation model of Indian taxes and transfers*. Version 0.4. DOI to be added on first release.

@@ -1,0 +1,307 @@
+{
+ "sources": {
+  "cpi": {
+   "label": "Consumer price inflation, CPI (base 2024), All India",
+   "latest": {
+    "year": 2026,
+    "month": "October",
+    "general": {
+     "rural": {
+      "index": 110.73,
+      "inflation": 6.63
+     },
+     "urban": {
+      "index": 109.22,
+      "inflation": 5.41
+     },
+     "combined": {
+      "index": 110.05,
+      "inflation": 6.09
+     }
+    },
+    "divisions": [
+     {
+      "division": "Food and beverages",
+      "index": 112.78,
+      "inflation": 8.51
+     },
+     {
+      "division": "Paan, tobacco and intoxicants",
+      "index": 108.95,
+      "inflation": 4.93
+     },
+     {
+      "division": "Clothing and footwear",
+      "index": 110.52,
+      "inflation": 4.96
+     },
+     {
+      "division": "Housing, water, electricity, gas and other fuels",
+      "index": 104.67,
+      "inflation": 2.9
+     },
+     {
+      "division": "Furnishings, household equipment and routine household maintenance",
+      "index": 106.72,
+      "inflation": 3.94
+     },
+     {
+      "division": "Health",
+      "index": 105.67,
+      "inflation": 2.05
+     },
+     {
+      "division": "Transport",
+      "index": 106.31,
+      "inflation": 5.84
+     },
+     {
+      "division": "Information and communication",
+      "index": 106.53,
+      "inflation": 3.16
+     },
+     {
+      "division": "Recreation, sport and culture",
+      "index": 105.93,
+      "inflation": 2.52
+     },
+     {
+      "division": "Education services",
+      "index": 109.19,
+      "inflation": 4.02
+     },
+     {
+      "division": "Restaurants and accommodation services",
+      "index": 115.68,
+      "inflation": 10.06
+     },
+     {
+      "division": "Personal care, social protection and miscellaneous goods and services",
+      "index": 124.5,
+      "inflation": 10.14
+     }
+    ]
+   },
+   "series": [
+    {
+     "year": 2025,
+     "month": "November",
+     "inflation": null
+    },
+    {
+     "year": 2025,
+     "month": "December",
+     "inflation": null
+    },
+    {
+     "year": 2026,
+     "month": "January",
+     "inflation": 2.74
+    },
+    {
+     "year": 2026,
+     "month": "February",
+     "inflation": 3.21
+    },
+    {
+     "year": 2026,
+     "month": "March",
+     "inflation": 3.4
+    },
+    {
+     "year": 2026,
+     "month": "April",
+     "inflation": 3.48
+    },
+    {
+     "year": 2026,
+     "month": "May",
+     "inflation": 3.93
+    },
+    {
+     "year": 2026,
+     "month": "June",
+     "inflation": 4.38
+    },
+    {
+     "year": 2026,
+     "month": "July",
+     "inflation": 4.45
+    },
+    {
+     "year": 2026,
+     "month": "August",
+     "inflation": 4.83
+    },
+    {
+     "year": 2026,
+     "month": "September",
+     "inflation": 5.54
+    },
+    {
+     "year": 2026,
+     "month": "October",
+     "inflation": 6.09
+    }
+   ],
+   "fetched_at": "2026-11-28T05:26:24+00:00"
+  },
+  "unemployment": {
+   "label": "Unemployment rate, current weekly status, age 15+, All India (PLFS monthly), %",
+   "latest": {
+    "year": 2026,
+    "month": "October",
+    "value": 4.9
+   },
+   "series": [
+    {
+     "year": 2025,
+     "month": "October",
+     "value": 5.2
+    },
+    {
+     "year": 2025,
+     "month": "November",
+     "value": 4.7
+    },
+    {
+     "year": 2025,
+     "month": "December",
+     "value": 4.8
+    },
+    {
+     "year": 2026,
+     "month": "January",
+     "value": 5.0
+    },
+    {
+     "year": 2026,
+     "month": "February",
+     "value": 4.9
+    },
+    {
+     "year": 2026,
+     "month": "April",
+     "value": 5.2
+    },
+    {
+     "year": 2026,
+     "month": "May",
+     "value": 5.5
+    },
+    {
+     "year": 2026,
+     "month": "June",
+     "value": 5.5
+    },
+    {
+     "year": 2026,
+     "month": "July",
+     "value": 5.1
+    },
+    {
+     "year": 2026,
+     "month": "August",
+     "value": 5.0
+    },
+    {
+     "year": 2026,
+     "month": "September",
+     "value": 5.0
+    },
+    {
+     "year": 2026,
+     "month": "October",
+     "value": 4.9
+    }
+   ],
+   "fetched_at": "2026-11-28T05:26:24+00:00"
+  },
+  "iip": {
+   "label": "Index of Industrial Production, general (base 2022-23), growth %",
+   "latest": {
+    "year": 2026,
+    "month": "September",
+    "index": 124.3,
+    "growth": 6.7
+   },
+   "series": [
+    {
+     "year": 2025,
+     "month": "October",
+     "index": 111.6,
+     "growth": -0.9
+    },
+    {
+     "year": 2025,
+     "month": "November",
+     "index": 114.6,
+     "growth": 7.0
+    },
+    {
+     "year": 2025,
+     "month": "December",
+     "index": 123.5,
+     "growth": 6.7
+    },
+    {
+     "year": 2026,
+     "month": "January",
+     "index": 123.0,
+     "growth": 4.1
+    },
+    {
+     "year": 2026,
+     "month": "February",
+     "index": 117.9,
+     "growth": 4.4
+    },
+    {
+     "year": 2026,
+     "month": "March",
+     "index": 129.7,
+     "growth": 3.0
+    },
+    {
+     "year": 2026,
+     "month": "April",
+     "index": 118.2,
+     "growth": 4.9
+    },
+    {
+     "year": 2026,
+     "month": "May",
+     "index": 122.5,
+     "growth": 5.0
+    },
+    {
+     "year": 2026,
+     "month": "June",
+     "index": 124.8,
+     "growth": 8.8
+    },
+    {
+     "year": 2026,
+     "month": "July",
+     "index": 125.6,
+     "growth": 7.4
+    },
+    {
+     "year": 2026,
+     "month": "August",
+     "index": 123.1,
+     "growth": 7.8
+    },
+    {
+     "year": 2026,
+     "month": "September",
+     "index": 124.3,
+     "growth": 6.7
+    }
+   ],
+   "fetched_at": "2026-11-28T05:26:24+00:00"
+  }
+ },
+ "updated_at": "2026-11-28T05:26:24+00:00",
+ "attribution": "Ministry of Statistics and Programme Implementation (MoSPI) / National Statistics Office, Government of India. Fetched from api.mospi.gov.in."
+}

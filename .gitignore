@@ -1,0 +1,25 @@
+# Private business material: never publish
+outreach/
+review/
+docs/private/
+
+# Survey microdata: licensed from MoSPI, never publish unit-level records
+data/raw/
+data/processed/
+*.dta
+*.sav
+
+# Secrets and local settings
+.env
+*.key
+*.pem
+.claude/settings.local.json
+
+# Backups and system files
+*.bak
+.DS_Store
+Thumbs.db
+__pycache__/
+
+# Local assistant settings
+.claude/

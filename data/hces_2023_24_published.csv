@@ -1,0 +1,65 @@
+table,area,item,value,unit,source
+avg_mpce,rural,without_imputation,4122,Rs/month,MoSPI HCES 2023-24 press note (27 Dec 2024) p2-3
+avg_mpce,urban,without_imputation,6996,Rs/month,MoSPI HCES 2023-24 press note (27 Dec 2024) p2-3
+avg_mpce,rural,with_imputation,4247,Rs/month,MoSPI HCES 2023-24 press note (27 Dec 2024) p2
+avg_mpce,urban,with_imputation,7078,Rs/month,MoSPI HCES 2023-24 press note (27 Dec 2024) p2
+gini_consumption,rural,all,0.237,index,MoSPI HCES 2023-24 press note p3
+gini_consumption,urban,all,0.284,index,MoSPI HCES 2023-24 press note p3
+fractile_mpce,rural,0-5%,1677,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,5-10%,2126,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,10-20%,2473,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,20-30%,2833,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,30-40%,3162,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,40-50%,3498,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,50-60%,3866,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,60-70%,4304,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,70-80%,4885,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,80-90%,5763,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,90-95%,6929,Rs/month,press note Figure 1 p4
+fractile_mpce,rural,95-100%,10137,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,0-5%,2376,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,5-10%,3093,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,10-20%,3687,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,20-30%,4353,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,30-40%,4979,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,40-50%,5622,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,50-60%,6334,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,60-70%,7199,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,70-80%,8353,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,80-90%,10139,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,90-95%,12817,Rs/month,press note Figure 1 p4
+fractile_mpce,urban,95-100%,20310,Rs/month,press note Figure 1 p4
+share_mpce,rural,beverages & processed food,9.84,% of MPCE,press note Figure 4
+share_mpce,rural,milk and milk products,8.44,% of MPCE,press note Figure 4
+share_mpce,rural,vegetables,6.03,% of MPCE,press note Figure 4
+share_mpce,rural,egg fish & meat,4.92,% of MPCE,press note Figure 4
+share_mpce,rural,cereals,4.99,% of MPCE,press note Figure 4
+share_mpce,rural,edible oil,2.77,% of MPCE,press note Figure 4
+share_mpce,rural,fruits,3.85,% of MPCE,press note Figure 4
+share_mpce,rural,other food items,6.20,% of MPCE,press note Figure 4
+share_mpce,urban,beverages & processed food,11.09,% of MPCE,press note Figure 5
+share_mpce,urban,milk and milk products,7.19,% of MPCE,press note Figure 5
+share_mpce,urban,vegetables,4.12,% of MPCE,press note Figure 5
+share_mpce,urban,egg fish & meat,3.56,% of MPCE,press note Figure 5
+share_mpce,urban,cereals,3.76,% of MPCE,press note Figure 5
+share_mpce,urban,edible oil,1.82,% of MPCE,press note Figure 5
+share_mpce,urban,fruits,3.87,% of MPCE,press note Figure 5
+share_mpce,urban,other food items,4.27,% of MPCE,press note Figure 5
+share_mpce,rural,fuel and light,6.11,% of MPCE,press note Figure 6
+share_mpce,rural,education,3.24,% of MPCE,press note Figure 6
+share_mpce,rural,medical,6.83,% of MPCE,press note Figure 6
+share_mpce,rural,conveyance,7.59,% of MPCE,press note Figure 6
+share_mpce,rural,clothing bedding & footwear,6.63,% of MPCE,press note Figure 6
+share_mpce,rural,durable goods,6.48,% of MPCE,press note Figure 6
+share_mpce,rural,misc goods & entertainment,6.22,% of MPCE,press note Figure 6
+share_mpce,rural,consumer services excl conveyance,5.25,% of MPCE,press note Figure 6
+share_mpce,rural,other non-food items,4.61,% of MPCE,press note Figure 6
+share_mpce,urban,fuel and light,5.59,% of MPCE,press note Figure 7
+share_mpce,urban,education,5.97,% of MPCE,press note Figure 7
+share_mpce,urban,medical,5.85,% of MPCE,press note Figure 7
+share_mpce,urban,conveyance,8.46,% of MPCE,press note Figure 7
+share_mpce,urban,clothing bedding & footwear,5.66,% of MPCE,press note Figure 7
+share_mpce,urban,durable goods,6.87,% of MPCE,press note Figure 7
+share_mpce,urban,misc goods & entertainment,6.92,% of MPCE,press note Figure 7
+share_mpce,urban,consumer services excl conveyance,5.72,% of MPCE,press note Figure 7
+share_mpce,urban,other non-food items,9.26,% of MPCE,press note Figure 7
