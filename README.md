@@ -32,4 +32,4 @@ Code: GNU AGPL-3.0 (see LICENSE). Name: see TRADEMARKS.md. Data credits: see NOT
 
 ## Cite
 
-Jadhav, Sulaxan (2026). *Budget Lens India: an open microsimulation model of Indian taxes and transfers*. Version 0.4. DOI to be added on first release.
+Jadhav, Sulaxan (2026). *Budget Lens India: an open microsimulation model of Indian taxes and transfers*. Version 0.5. DOI to be added on first release.
