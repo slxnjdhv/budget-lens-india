@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write   # needed to commit the refreshed data file
 
+# Never run two refreshes at once (for example a manual run during a scheduled one).
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
