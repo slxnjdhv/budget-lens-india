@@ -749,7 +749,10 @@ const STR = {
     'learn.none': '<b>Tax incidence.</b> Your scenario is the same as the comparison, so nothing changes. Pick a scenario or change a setting to see who gains and who loses.',
     'learn.dec': '<b>[[incidence|Tax incidence]].</b> The poorest 10% see {p1} ({r1} a year per household); the richest 10% see {p10} ({r10}). {which} Economists judge a reform by changes relative to income, not in rupees, because ₹1,000 means far more to a poor family.',
     'learn.bottom': 'The effect is largest, relative to income, at the bottom.', 'learn.top': 'The effect is largest, relative to income, at the top.',
-    'learn.burden': '<b>[[progressive|Progressive]] vs [[regressive|regressive]].</b> GST takes {g1}% of income from the poorest decile and {g10}% from the richest, because poorer families spend almost all their income while richer ones save more. That makes it regressive relative to income (fuel taxes already in prices are not counted here, only changes to them). Income tax takes {i10}% from the richest decile and almost nothing from others, so it is progressive.',
+    'learn.burden': '<b>[[progressive|Progressive]] vs [[regressive|regressive]].</b> GST takes {g1}% of income from the poorest decile and {g10}% from the richest. {verdict} Income tax takes {i10}% from the richest decile and almost nothing from others, so it is progressive. Fuel taxes already in prices are not counted here, only changes to them.',
+    'learn.burden.reg': 'Relative to income, GST here is regressive: poorer families spend almost all their income, while richer ones save more.',
+    'learn.burden.prop': 'Relative to income, GST here is roughly proportional: richer households save more, but more of what they buy carries the 18% rate.',
+    'learn.burden.prog': 'Relative to income, GST here is progressive: richer households spend more on goods with higher rates.',
     'learn.lorenz': '<b>Lorenz curve and Gini.</b> The further the curve sags below the diagonal, the more unequal incomes are. The Gini coefficient measures that gap from 0 (equal) to 1 (one person has everything). Your scenario {dir} ({a} → {b}).',
     'learn.lorenz.same': 'leaves the Gini unchanged', 'learn.lorenz.down': 'lowers the Gini by {d}', 'learn.lorenz.up': 'raises the Gini by {d}',
     'table.title': 'Results by decile', 'val.title': 'Check against official figures',
@@ -837,7 +840,10 @@ const STR = {
     'learn.none': '<b>कर का भार।</b> आपका परिदृश्य तुलना जैसा ही है, इसलिए कुछ नहीं बदलता। किसे लाभ और किसे नुकसान होता है यह देखने के लिए कोई परिदृश्य चुनें या सेटिंग बदलें।',
     'learn.dec': '<b>[[incidence|कर का भार]]।</b> सबसे गरीब 10% पर असर {p1} ({r1} प्रति परिवार प्रति वर्ष); सबसे अमीर 10% पर {p10} ({r10})। {which} अर्थशास्त्री सुधार को रुपयों से नहीं, आय के अनुपात से आँकते हैं, क्योंकि ₹1,000 गरीब परिवार के लिए कहीं अधिक मायने रखते हैं।',
     'learn.bottom': 'आय के अनुपात में असर सबसे नीचे सबसे अधिक है।', 'learn.top': 'आय के अनुपात में असर सबसे ऊपर सबसे अधिक है।',
-    'learn.burden': '<b>[[progressive|प्रगतिशील]] बनाम [[regressive|प्रतिगामी]]।</b> जीएसटी सबसे गरीब दशमक की आय का {g1}% और सबसे अमीर का {g10}% लेता है, क्योंकि गरीब परिवार लगभग पूरी आय खर्च करते हैं जबकि अमीर बचत करते हैं। इसलिए यह आय के अनुपात में प्रतिगामी है (कीमतों में पहले से शामिल ईंधन कर यहाँ नहीं गिने गए, केवल उनमें बदलाव)। आयकर सबसे अमीर दशमक से {i10}% लेता है और बाकी से लगभग कुछ नहीं, इसलिए यह प्रगतिशील है।',
+    'learn.burden': '<b>[[progressive|प्रगतिशील]] बनाम [[regressive|प्रतिगामी]]।</b> जीएसटी सबसे गरीब दशमक की आय का {g1}% और सबसे अमीर का {g10}% लेता है। {verdict} आयकर सबसे अमीर दशमक से {i10}% लेता है और बाकी से लगभग कुछ नहीं, इसलिए यह प्रगतिशील है। कीमतों में पहले से शामिल ईंधन कर यहाँ नहीं गिने गए, केवल उनमें बदलाव।',
+    'learn.burden.reg': 'आय के अनुपात में यहाँ जीएसटी प्रतिगामी है: गरीब परिवार लगभग पूरी आय खर्च करते हैं, जबकि अमीर बचत करते हैं।',
+    'learn.burden.prop': 'आय के अनुपात में यहाँ जीएसटी लगभग आनुपातिक है: अमीर अधिक बचत करते हैं, पर उनकी अधिक खरीद पर 18% दर लगती है।',
+    'learn.burden.prog': 'आय के अनुपात में यहाँ जीएसटी प्रगतिशील है: अमीर परिवार ऊँची दर वाली चीज़ों पर अधिक खर्च करते हैं।',
     'learn.lorenz': '<b>लॉरेंज वक्र और गिनी।</b> वक्र विकर्ण से जितना नीचे झुकता है, आय उतनी ही असमान होती है। गिनी गुणांक इस अंतर को 0 (समान) से 1 (सब कुछ एक व्यक्ति के पास) तक मापता है। आपका परिदृश्य {dir} ({a} → {b})।',
     'learn.lorenz.same': 'गिनी को नहीं बदलता', 'learn.lorenz.down': 'गिनी को {d} घटाता है', 'learn.lorenz.up': 'गिनी को {d} बढ़ाता है',
     'table.title': 'दशमक के अनुसार परिणाम', 'val.title': 'आधिकारिक आँकड़ों से तुलना',
@@ -1168,7 +1174,9 @@ function renderLearn(r) {
     p1: signed(poor.changePct, 2) + '%', r1: money(poor.changeRs), p10: signed(rich_.changePct, 2) + '%', r10: money(rich_.changeRs),
     which: t(Math.abs(poor.changePct) > Math.abs(rich_.changePct) ? 'learn.bottom' : 'learn.top')
   });
-  $('learn-burden').innerHTML = tr('learn.burden', { g1: fmtIN(poor.gstPct, 1), g10: fmtIN(rich_.gstPct, 1), i10: fmtIN(rich_.itPct, 1) });
+  $('learn-burden').innerHTML = tr('learn.burden', { g1: fmtIN(poor.gstPct, 1), g10: fmtIN(rich_.gstPct, 1), i10: fmtIN(rich_.itPct, 1),
+    // judge the GST pattern from the numbers instead of assuming it (within 10% either way = proportional)
+    verdict: t(poor.gstPct > rich_.gstPct * 1.1 ? 'learn.burden.reg' : rich_.gstPct > poor.gstPct * 1.1 ? 'learn.burden.prog' : 'learn.burden.prop') });
   const gd = r.gini.next - r.gini.base;
   const dir = Math.abs(gd) < 0.0005 ? t('learn.lorenz.same') : t(gd < 0 ? 'learn.lorenz.down' : 'learn.lorenz.up', { d: fmtIN(Math.abs(gd), 3) });
   $('learn-lorenz').innerHTML = tr('learn.lorenz', { dir, a: r.gini.base.toFixed(3), b: r.gini.next.toFixed(3) });
