@@ -27,10 +27,14 @@ The full method is listed inside the app (Economist view). A methods paper is in
 | `data/` | Published figures used for calibration, and notes on data sources |
 | `tools/` | Scripts, such as importing reviewed Hindi translations |
 
+After editing the script in `budget-lens/index.html`, run `python tools/csp_hash.py` to update the page's security policy; otherwise the page will not run, and the Checks workflow will fail.
+
 ## Licence
 
 Code: GNU AGPL-3.0 (see LICENSE). Name: see TRADEMARKS.md. Data credits: see NOTICE.
 
 ## Cite
 
-Jadhav, Sulaxan (2026). *Budget Lens India: an open microsimulation model of Indian taxes and transfers*. Version 0.5. DOI to be added on first release.
+Jadhav, Sulaxan (2026). *Budget Lens India: an open microsimulation model of Indian taxes and transfers*. Version 0.6. DOI to be added on first release.
+
+Changes that move results are listed in [CHANGELOG.md](CHANGELOG.md).

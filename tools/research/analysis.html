@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget Lens research tests</title>
+<style>
+  :root { --bg: #fbfaf7; --fg: #1d1d1b; --muted: #5d5b55; --line: #dedad0; --accent: #1f5fa8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17181a; --fg: #ecebe6; --muted: #a9a79f; --line: #34363a; --accent: #7fb0ec; } }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 1100px; padding: 16px; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  table { border-collapse: collapse; font-size: 13px; margin: 8px 0; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--line); padding: 3px 8px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .muted { color: var(--muted); } button { font: inherit; padding: 6px 12px; margin-right: 8px; }
+  #status { color: var(--accent); }
+</style>
+</head>
+<body>
+<h1>Budget Lens India: research tests</h1>
+<p class="muted">Runs the simulator's own model code (read from <code>budget-lens/index.html</code>) through the validation, uncertainty and sensitivity tests used for the methods paper. Serve the repository root over HTTP (<code>python -m http.server</code>) and open <code>/tools/research/analysis.html</code>. Optional: <code>?ref=URL</code> of an earlier <code>index.html</code> to check that default results are unchanged; <code>?n=100</code> sets the ensemble size.</p>
+<p><button id="dl-md" disabled>Download results (Markdown)</button><button id="dl-json" disabled>Download results (JSON)</button> <span id="status">Running…</span></p>
+<div id="out"></div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search);
+const N_ENS = Math.max(10, Math.min(1000, Number(qs.get('n')) || 100));
+const POP_N = 6000, MAIN_SEED = 20261127;
+const LEGACY = { stratTop: false, topShare: 0.03, topAlpha: 1.5 };
+
+// Load the model and policy definitions from a copy of index.html, without running the interface.
+async function loadModel(url) {
+  const src = await (await fetch(url, { cache: 'no-store' })).text();
+  const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('Marker not found: ' + a); return src.slice(i, j); };
+  const model = cut('// ===MODEL START===', '// ===MODEL END===');
+  const policy = cut('// ---------- Policy and scenarios ----------', 'const POP = ');
+  const names = ['MODEL', 'CURRENT_LAW', 'PRESETS', 'clone', 'L'];
+  const extra = policy.includes('ENSEMBLE_RANGES') ? ['ALT_OPTS', 'ENSEMBLE_RANGES'] : ['ALT_OPTS'];
+  return new Function(model + '\n' + policy + '\nreturn {' + names.concat(extra).join(',') + '};')();
+}
+
+// ---------- helpers ----------
+function mulberry(seed) { return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const q = (xs, p) => { const s = xs.slice().sort((a, b) => a - b), i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+const f = (v, d = 2) => (v == null || !isFinite(v)) ? '–' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d });
+const md = [], json = {};
+const out = document.getElementById('out');
+function h2(t) { md.push('\n## ' + t + '\n'); out.insertAdjacentHTML('beforeend', '<h2>' + t + '</h2>'); }
+function para(t) { md.push(t + '\n'); out.insertAdjacentHTML('beforeend', '<p class="muted">' + t + '</p>'); }
+function table(head, rows) {
+  md.push('| ' + head.join(' | ') + ' |', '|' + head.map((_, i) => i ? '---:' : '---').join('|') + '|');
+  rows.forEach(r => md.push('| ' + r.join(' | ') + ' |'));
+  md.push('');
+  out.insertAdjacentHTML('beforeend', '<table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' +
+    rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</table>');
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+// ---------- main ----------
+(async function main() {
+  const M = await loadModel('../../budget-lens/index.html');
+  const { MODEL, CURRENT_LAW, PRESETS, clone } = M;
+  const preset = id => PRESETS.find(p => p.id === id).make();
+  const A0 = { pass: 100, elastic: false };
+  // Reforms: base = law before the reform, next = current law. Prices before the reform embed the old GST rates.
+  const REFORMS = {
+    it2025: { label: 'Budget 2025 income-tax change', base: preset('fy25') },
+    gst2: { label: 'GST 2.0 (22 Sept 2025)', base: preset('oldgst') },
+    both: { label: 'Both reforms together', base: (() => { const p = preset('fy25'), o = preset('oldgst'); p.gst = o.gst; p.gstItems = o.gstItems; return p; })() }
+  };
+  // Prices before the reform embed the base policy's GST, item by item.
+  const runReform = (pop, key, A) => { const b = REFORMS[key].base; return MODEL.run(pop, b, CURRENT_LAW, b, A || A0); };
+  const summary = r => ({
+    net: r.revenue.net, dGini: r.gini.next - r.gini.base, dPov: r.poverty.next - r.poverty.base, gain: r.gainShare,
+    d1: r.deciles[0].changePct, d5: r.deciles[4].changePct, d10: r.deciles[9].changePct,
+    kTax: r.progress.next.kakwaniTax - r.progress.base.kakwaniTax, dRE: r.progress.next.redistribution - r.progress.base.redistribution
+  });
+  const t0 = performance.now();
+  const POP = MODEL.buildPopulation(POP_N, MAIN_SEED);
+  json.meta = { date: new Date().toISOString(), households: POP_N, seed: MAIN_SEED, ensemble: N_ENS };
+
+  // 1. Regression against an earlier version
+  const ref = qs.get('ref');
+  if (ref) {
+    h2('1. Regression check against an earlier version');
+    const R = await loadModel(ref);
+    const RP = R.MODEL.buildPopulation(POP_N, MAIN_SEED);
+    // The earlier version used random top-income multipliers on the top 3% (alpha 1.5); rebuild that here.
+    const LP = MODEL.buildPopulation(POP_N, MAIN_SEED, LEGACY);
+    let maxDiff = 0; const rows = [];
+    for (const id of ['current', 'fy25', 'oldgst', 'ubi', 'rich']) {
+      const a = MODEL.run(LP, CURRENT_LAW, preset(id), CURRENT_LAW.gst, A0);
+      const b = R.MODEL.run(RP, R.CURRENT_LAW, R.PRESETS.find(p => p.id === id).make(), R.CURRENT_LAW.gst, A0);
+      const vals = [[a.revenue.net, b.revenue.net], [a.revenue.base.it, b.revenue.base.it], [a.gini.next, b.gini.next], [a.poverty.next, b.poverty.next]]
+        .concat(a.deciles.map((d, i) => [d.changePct, b.deciles[i].changePct]));
+      const d = Math.max(...vals.map(([x, y]) => Math.abs(x - y) / Math.max(1e-9, Math.abs(y), 1e-6)));
+      maxDiff = Math.max(maxDiff, d);
+      rows.push([id, f(a.revenue.net, 0), f(b.revenue.net, 0), f(a.gini.next, 4), f(b.gini.next, 4), d < 1e-9 ? 'identical' : f(d * 100, 6) + '%']);
+    }
+    table(['Scenario', 'Net revenue now (₹ cr)', 'Earlier', 'Gini now', 'Earlier', 'Largest relative gap'], rows);
+    json.regression = { ref, maxRelDiff: maxDiff };
+    para('Compared with the current code run with the earlier top-income method (' + JSON.stringify(LEGACY) + '). ' +
+      (maxDiff < 1e-9 ? 'Results are identical, so every other change leaves the model unchanged.' : 'Results differ (largest relative gap ' + f(maxDiff * 100, 2) + '%). That is expected when the model itself has changed, for example the item-level GST in version 0.6; the table shows how far results moved.'));
+  }
+
+  // 1b. Seed dependence: earlier vs current top-income method
+  h2('1b. How much results depend on the random seed');
+  const seedRows = [], seedJson = {};
+  for (const [label, o] of [['Earlier method (random multipliers, top 3%)', LEGACY], ['Current method (quantile tail, oversampled, top 4%)', {}]]) {
+    const its = [], nets = [], ginis = [];
+    for (let s = 1; s <= 20; s++) {
+      const P = MODEL.buildPopulation(POP_N, s, o);
+      const c = MODEL.run(P, CURRENT_LAW, CURRENT_LAW, CURRENT_LAW.gst, A0);
+      its.push(c.revenue.base.it / 1e5); ginis.push(c.gini.base); nets.push(-runReform(P, 'it2025').revenue.net);
+    }
+    const sd = xs => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)) / m * 100; };
+    seedRows.push([label, f(Math.min(...its)) + ' to ' + f(Math.max(...its)), f(sd(its), 1) + '%', f(Math.min(...nets), 0) + ' to ' + f(Math.max(...nets), 0), f(sd(nets), 1) + '%', f(Math.min(...ginis), 3) + ' to ' + f(Math.max(...ginis), 3)]);
+    seedJson[label] = { it: its, it2025net: nets, gini: ginis };
+  }
+  table(['Method', 'Income tax, 20 seeds (₹ lakh cr)', 'Coefficient of variation', 'Budget 2025 change cost (₹ cr)', 'Coefficient of variation', 'Gini (disposable)'], seedRows);
+  json.seedDependence = seedJson;
+  para('Same parameters, 20 different random seeds. The earlier method multiplied random draws by a random Pareto factor; that tail has infinite variance, so totals swing between seeds and calibration held only for one seed.');
+
+  // 2. Validation
+  h2('2. Validation against published figures (current law)');
+  const cl = MODEL.run(POP, CURRENT_LAW, CURRENT_LAW, CURRENT_LAW.gst, A0);
+  const fy = MODEL.run(POP, preset('fy25'), CURRENT_LAW, CURRENT_LAW.gst, A0);
+  const og = MODEL.run(POP, preset('oldgst'), CURRENT_LAW, CURRENT_LAW.gst, A0);
+  const sc = MODEL.surveyCheck(POP);
+  const costOf = fn => POP.hh.reduce((s, h) => s + fn(h) * (h.w == null ? 1 : h.w), 0) * POP.weight / 1e7;
+  const pds = costOf(h => (h.decile <= 6 ? 5 * 30 * 12 * h.size : 0)), mgn = costOf(h => (h.mgnOffer && h.decile <= 5 ? 285 * 50 : 0)), kis = costOf(h => (h.farmer ? 6000 : 0));
+  const V = [
+    ['Personal income tax (₹ lakh cr)', cl.revenue.base.it / 1e5, 14.38, 'Calibration target; published total also covers firms and HUFs'],
+    ['Household GST (₹ lakh cr)', cl.revenue.base.gst / 1e5, 22.08, 'Upper bound: published is all gross GST'],
+    ['Budget 2025 slab change cost (₹ cr)', -fy.revenue.net, 100000, 'Calibration target'],
+    ['GST 2.0 revenue lost (₹ cr)', -og.revenue.net, 93300, 'Calibration target for GST coverage (FM, Lok Sabha, 15 Dec 2025, gross loss)'],
+    ['GST 2.0 revenue lost at full coverage (₹ cr)', -MODEL.run(POP, preset('oldgst'), CURRENT_LAW, CURRENT_LAW.gst, { ...A0, gstCoverage: 1 }).revenue.net, 93300, 'Diagnostic: without the coverage factor'],
+    ['PDS cost (₹ cr)', pds, 203000, 'Upper bound: published includes storage and transport'],
+    ['MGNREGA (₹ cr)', mgn, 86000, 'Partly calibrated; published includes materials and administration'],
+    ['PM-KISAN (₹ cr)', kis, 63500, 'Partly calibrated (beneficiary count)'],
+    ['Rural MPCE (₹/month)', sc.rural.mpce, 4122, 'Input check'],
+    ['Urban MPCE (₹/month)', sc.urban.mpce, 6996, 'Input check'],
+    ['Rural consumption Gini', sc.rural.gini, 0.237, 'Input check (spread within classes only)'],
+    ['Urban consumption Gini', sc.urban.gini, 0.284, 'Input check (spread within classes only)'],
+    ['Old-regime share of filers (%)', cl.oldShare * 100, 5, 'Independent check: published is under 3–5%']
+  ];
+  // Income-tax statistics and the top-income share (independent checks).
+  {
+    const fyP = preset('fy25'); let over1 = 0, over5 = 0, payers = 0;
+    for (const h of POP.hh) h.split.forEach((fr, i) => { const g = h.income * fr, w = (h.w == null ? 1 : h.w) * POP.weight; if (g > 1e7) over1 += w; if (g > 5e7) over5 += w; if (MODEL.earnerTax(g, h.ded[i], fyP).tax > 0) payers += w; });
+    const pp = POP.hh.map(h => ({ y: h.income / h.size, w: h.size * (h.w == null ? 1 : h.w), inc: h.income * (h.w == null ? 1 : h.w) })).sort((a, b) => a.y - b.y);
+    const tW = pp.reduce((a, x) => a + x.w, 0), tY = pp.reduce((a, x) => a + x.inc, 0); let cw = 0, top = 0;
+    for (const x of pp) { cw += x.w; if (cw > tW * 0.99) top += x.inc; }
+    V.push(['Individuals above ₹1 crore (lakh)', over1 / 1e5, 3.24, 'Independent check: returns 2024-25, IT Department data as reported'],
+      ['Individuals above ₹5 crore (thousand)', over5 / 1e3, 26.981, 'Independent check: same source'],
+      ['Taxpayers under 2024-25 rules (crore)', payers / 1e7, 2.82, 'Independent check (approximate): returns with tax payable 2024-25 to Dec 2024, all filer types'],
+      ['Top 1% income share (%)', top / tY * 100, 22.6, 'Independent check (indicative): Bharti et al. 2024, 2022-23, different income concept']);
+  }
+  const dp = x => Math.abs(x) < 1 ? 3 : Math.abs(x) < 100 ? 2 : 0;
+  table(['Measure', 'Model', 'Published', 'Gap', 'Type of check'], V.map(([m, a, b, k]) => [m, f(a, dp(a)), f(b, dp(b)),
+    m.startsWith('Old-regime') ? (a <= b ? 'within range' : 'above range') : (a - b >= 0 ? '+' : '') + f((a - b) / b * 100, 1) + '%', k]));
+  json.validation = V.map(([m, model, published, kind]) => ({ m, model, published, gapPct: (model - published) / published * 100, kind }));
+  const itNow = cl.revenue.base.it / 1e5, slabNow = -fy.revenue.net / 1e5;
+  const calOk = Math.abs(itNow - 11) / 11 < 0.03 && Math.abs(slabNow - 1) < 0.05;
+  const appIts = M.ALT_OPTS.map(o => MODEL.run(MODEL.buildPopulation(POP_N, o.seed, o), CURRENT_LAW, CURRENT_LAW, CURRENT_LAW.gst, A0).revenue.base.it / 1e5);
+  json.calibration = { incomeTax: itNow, slabCost: slabNow, ok: calOk, appEnsembleIncomeTax: appIts };
+  para('Calibration check: income tax ₹' + f(itNow) + ' lakh crore (target 11), slab-change cost ₹' + f(slabNow) + ' lakh crore (target 1.0): ' +
+    (calOk ? 'PASS' : 'FAIL, recalibrate topShare and topAlpha') + '. Income tax across the app\'s 16 uncertainty populations: ₹' + f(Math.min(...appIts)) + ' to ' + f(Math.max(...appIts)) + ' lakh crore.');
+  // Which items drive the GST 2.0 revenue loss: undo the rate change for one item at a time.
+  if (MODEL.GST_ITEMS) {
+    const o = preset('oldgst'), lossAll = -og.revenue.net, contrib = [];
+    for (const [cat, items] of Object.entries(MODEL.GST_ITEMS)) for (const it of items) {
+      if (it.pre === it.law) continue;
+      const q = clone(o); q.gstItems[it.id] = it.law;
+      const r = MODEL.run(POP, q, CURRENT_LAW, CURRENT_LAW.gst, A0);
+      contrib.push([cat, it.id, it.pre + '% → ' + it.law + '%', lossAll - (-r.revenue.net)]);
+    }
+    contrib.sort((a, b) => Math.abs(b[3]) - Math.abs(a[3]));
+    table(['Category', 'Item', 'Rate change', 'Revenue lost (₹ cr)'], contrib.map(([c, i, ch, v]) => [c, i, ch, f(v, 0)]));
+    json.gstByItem = contrib;
+    para('Each row: revenue lost through that item alone (total ₹' + f(lossAll, 0) + ' crore). Items whose share inside an HCES group is assumed are marked "assumed" in GST_ITEMS in index.html; the largest rows are where better data matter most.');
+  }
+  para('Independent checks: the old-regime share, earners above ₹1 crore and ₹5 crore, taxpayers under the 2024-25 rules, and the top 1% income share. Income tax, the slab-change cost and the GST 2.0 loss are calibration targets; the rest are inputs or upper bounds. The income-tax counts come from press reports of official data and should be confirmed against the CBDT statistics (the time-series PDF of 21 Nov 2025 and the ITR statistics for AY 2023-24 could not be downloaded automatically).');
+
+  // 3. Reforms on the main population
+  h2('3. The 2025 reforms (main population; full pass-through, no demand response)');
+  const main = {};
+  for (const k in REFORMS) main[k] = summary(runReform(POP, k));
+  table(['Reform', 'Net revenue (₹ cr)', 'Gini change', 'Poverty change (pp)', 'Households better off', 'Decile 1 %', 'Decile 5 %', 'Decile 10 %', 'Kakwani change (all taxes)'],
+    Object.entries(main).map(([k, s]) => [REFORMS[k].label, f(s.net, 0), f(s.dGini, 4), f(s.dPov * 100, 2), f(s.gain * 100, 1) + '%', f(s.d1), f(s.d5), f(s.d10), f(s.kTax, 4)]));
+  json.reforms = main;
+  para('Decile columns are the change in disposable income (%) by decile of per-person income. Prices before the reform embed the old GST rates.');
+
+  // 4. Ensemble uncertainty
+  document.getElementById('status').textContent = 'Running the ensemble…'; await tick();
+  h2('4. Uncertainty: ' + N_ENS + ' random populations');
+  const RANGES = M.ENSEMBLE_RANGES;
+  const rng = mulberry(77);
+  const draws = [];
+  for (let i = 0; i < N_ENS; i++) {
+    const o = { seed: 1000 + i };
+    for (const k in RANGES) o[k] = RANGES[k][0] + (RANGES[k][1] - RANGES[k][0]) * rng();
+    const pop = MODEL.buildPopulation(POP_N, o.seed, o);
+    const c = MODEL.run(pop, CURRENT_LAW, CURRENT_LAW, CURRENT_LAW.gst, A0);
+    const d = { opt: o, it: c.revenue.base.it, gini: c.gini.base, pov: c.poverty.base, giniPre: c.progress.giniPre };
+    for (const k in REFORMS) d[k] = summary(runReform(pop, k));
+    draws.push(d);
+    if (i % 10 === 9) { document.getElementById('status').textContent = 'Ensemble ' + (i + 1) + '/' + N_ENS; await tick(); }
+  }
+  const band = (fn, d = 2, scale = 1) => { const xs = draws.map(fn).map(x => x * scale); return [f(q(xs, 0.5), d), f(q(xs, 0.05), d) + ' to ' + f(q(xs, 0.95), d)]; };
+  para('Each population has its own random draw and uniform draws over: ' + Object.entries(RANGES).map(([k, v]) => k + ' ' + v.join('–')).join('; ') + '. Table: median and 90% interval (5th–95th percentile).');
+  const lv = [['Current-law income tax (₹ lakh cr)', ...band(d => d.it, 2, 1e-5)], ['Current-law Gini, disposable income', ...band(d => d.gini, 4)],
+    ['Current-law Gini, pre-tax income', ...band(d => d.giniPre, 4)], ['Current-law poverty (%)', ...band(d => d.pov, 2, 100)]];
+  for (const k in REFORMS) {
+    lv.push([REFORMS[k].label + ': net revenue (₹ cr)', ...band(d => d[k].net, 0)]);
+    lv.push([REFORMS[k].label + ': Gini change', ...band(d => d[k].dGini, 4)]);
+    lv.push([REFORMS[k].label + ': decile 1 change %', ...band(d => d[k].d1)]);
+    lv.push([REFORMS[k].label + ': decile 10 change %', ...band(d => d[k].d10)]);
+  }
+  table(['Quantity', 'Median', '90% interval'], lv);
+  json.ensemble = draws;
+
+  // 5. One-at-a-time sensitivity
+  h2('5. Sensitivity: one assumption at a time (both reforms together)');
+  const D = MODEL.DEFAULT_OPT;
+  const SENS = [
+    ['topAlpha', 1.2, 1.4], ['topShare', 0.04, 0.08], ['saveShift', -0.05, 0.05], ['jitter', 0.06, 0.2]
+  ];
+  const srows = [];
+  const base = (() => { const c = MODEL.run(POP, CURRENT_LAW, CURRENT_LAW, CURRENT_LAW.gst, A0); return { it: c.revenue.base.it, gini: c.gini.base, ...summary(runReform(POP, 'both')) }; })();
+  srows.push(['Default', '', f(base.it / 1e5), f(base.gini, 4), f(base.net, 0), f(base.dGini, 4), f(base.d1), f(base.d10)]);
+  const sens = { base, rows: [] };
+  for (const [k, lo, hi] of SENS) for (const v of [lo, hi]) {
+    const pop = MODEL.buildPopulation(POP_N, MAIN_SEED, { [k]: v });
+    const c = MODEL.run(pop, CURRENT_LAW, CURRENT_LAW, CURRENT_LAW.gst, A0), s = summary(runReform(pop, 'both'));
+    srows.push([k + ' (default ' + D[k] + ')', String(v), f(c.revenue.base.it / 1e5), f(c.gini.base, 4), f(s.net, 0), f(s.dGini, 4), f(s.d1), f(s.d10)]);
+    sens.rows.push({ param: k, value: v, it: c.revenue.base.it, gini: c.gini.base, ...s });
+  }
+  for (const [label, A] of [['Pass-through 50% (all changes)', { pass: 50, elastic: false }], ['Cuts 53%, rises 100%', { pass: 100, passCut: 53, elastic: false }],
+    ['Cuts 30%, rises 100%', { pass: 100, passCut: 30, elastic: false }], ['Demand responds (elasticities on)', { pass: 100, elastic: true }],
+    ['GST coverage 35%', { pass: 100, elastic: false, gstCoverage: 0.35 }], ['GST coverage 60%', { pass: 100, elastic: false, gstCoverage: 0.6 }],
+    ['GST coverage 100%', { pass: 100, elastic: false, gstCoverage: 1 }]]) {
+    const s = summary(runReform(POP, 'both', A));
+    srows.push([label, '', f(base.it / 1e5), f(base.gini, 4), f(s.net, 0), f(s.dGini, 4), f(s.d1), f(s.d10)]);
+    sens.rows.push({ param: label, ...s });
+  }
+  table(['Assumption', 'Value', 'Current-law income tax (₹ lakh cr)', 'Current-law Gini', 'Reform net revenue (₹ cr)', 'Reform Gini change', 'Reform decile 1 %', 'Reform decile 10 %'], srows);
+  json.sensitivity = sens;
+  para('Population parameters are changed without recalibrating, so they also move current-law revenue away from its target; that is the point of the test.');
+
+  // 6. Pass-through scenarios for GST 2.0
+  h2('6. GST 2.0 under different pass-through of the rate cuts');
+  para('Evidence: 53% (tax returns) and 30% (scanner data) for India\'s 2017 cut (Bachas, Bhering & Ghosh 2026); weak pass-through for essentials after GST 2.0 (Mukherjee & Badola 2026). Rises are passed on in full here.');
+  const ptRows = [], pt = {};
+  for (const c of [100, 53, 30, 0]) {
+    const r = runReform(POP, 'gst2', { pass: 100, passCut: c, elastic: false });
+    pt[c] = { net: r.revenue.net, deciles: r.deciles.map(d => d.changePct) };
+    ptRows.push([c + '%', f(r.revenue.net, 0)].concat(r.deciles.map(d => f(d.changePct))));
+  }
+  table(['Pass-through of cuts', 'Net revenue (₹ cr)'].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(d => 'D' + d + ' %')), ptRows);
+  json.passThrough = pt;
+  para('Rises (tobacco and similar goods, 28% → 40%) are passed on in full in every row. With less pass-through of the cuts, prices fall less, so households gain less and revenue falls less (the tax is levied on a higher price). The margin firms keep is not assigned to any household.');
+
+  // 7. Progressivity and base
+  h2('7. Progressivity of current law: income base vs consumption base');
+  const p = cl.progress;
+  table(['Index', 'Value'], [
+    ['Gini, pre-tax income', f(p.giniPre, 4)], ['Kakwani, income tax', f(p.next.kakwaniIt, 4)], ['Kakwani, GST + fuel (income base)', f(p.next.kakwaniInd, 4)],
+    ['Kakwani, GST + fuel (consumption base)', f(p.kakwaniIndCons, 4)], ['Kakwani, all taxes', f(p.next.kakwaniTax, 4)], ['Redistributive effect (Gini pre − Gini disposable)', f(p.next.redistribution, 4)]]);
+  table(['Decile', 'GST+fuel % of income (income deciles)', 'GST+fuel % of consumption (consumption deciles)', 'Income tax % of income', 'Transfers % of income'],
+    cl.burdenByIncome.map((d, i) => ['D' + d.decile, f(d.indPctIncome), f(cl.burdenByCons[i].indPctCons), f(d.itPctIncome), f(d.trPctIncome)]));
+  json.progressivity = { progress: p, burdenByIncome: cl.burdenByIncome, burdenByCons: cl.burdenByCons };
+  para('A negative Kakwani means regressive. Because income here is spending divided by (1 − saving rate), the income-base result for GST depends directly on the assumed saving rates.');
+
+  json.meta.seconds = (performance.now() - t0) / 1000;
+  document.getElementById('status').textContent = 'Done in ' + f(json.meta.seconds, 1) + ' s.';
+  window.RESULTS = json; window.RESULTS_MD = '# Budget Lens India: research test results\n\nRun ' + json.meta.date + '; ' + POP_N + ' households; ensemble ' + N_ENS + '.\n' + md.join('\n');
+  const dl = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
+  const b1 = document.getElementById('dl-md'), b2 = document.getElementById('dl-json');
+  b1.disabled = b2.disabled = false;
+  b1.onclick = () => dl('budget_lens_tests.md', window.RESULTS_MD, 'text/markdown');
+  b2.onclick = () => dl('budget_lens_tests.json', JSON.stringify(json, null, 1), 'application/json');
+})().catch(e => { document.getElementById('status').textContent = 'Error: ' + e.message; console.error(e); window.RESULTS_ERROR = String(e.stack || e); });
+</script>
+</body>
+</html>

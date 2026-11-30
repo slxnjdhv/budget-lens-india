@@ -95,6 +95,86 @@ def fetch_iip():
     return {'label': 'Index of Industrial Production, general (base 2022-23), growth %', 'latest': pts[-1], 'series': pts[-12:]}
 
 
+# ---------- Checks before anything is saved ----------
+# A wrong or tampered response from the API must never reach the published page, so each
+# source is checked for shape, types and plausible ranges. A source that fails is skipped
+# and its last good copy is kept.
+RANGES = {'inflation': (-30, 60), 'index': (1, 10000), 'value': (0, 60), 'growth': (-60, 60)}
+TEXT_MAX = 200
+
+
+class BadData(ValueError):
+    pass
+
+
+def check_text(x, what):
+    if not isinstance(x, str) or not x.strip() or len(x) > TEXT_MAX or any(c in x for c in '<>&"\'`\\') \
+            or any(ord(c) < 32 for c in x):
+        raise BadData(f'{what}: unexpected text {x!r:.80}')
+
+
+def check_num(x, field, what, allow_none=False):
+    if x is None and allow_none:
+        return
+    lo, hi = RANGES[field]
+    if not isinstance(x, (int, float)) or isinstance(x, bool) or x != x or not lo <= x <= hi:
+        raise BadData(f'{what}.{field}: out of range {x!r}')
+
+
+def check_when(p, what):
+    this_year = dt.date.today().year
+    if not isinstance(p.get('year'), int) or not 2000 <= p['year'] <= this_year + 1:
+        raise BadData(f'{what}: bad year {p.get("year")!r}')
+    if p.get('month') not in MONTHS:
+        raise BadData(f'{what}: bad month {p.get("month")!r}')
+
+
+def check_points(pts, fields, what):
+    if not isinstance(pts, list) or not 1 <= len(pts) <= 24:
+        raise BadData(f'{what}: expected 1-24 points')
+    for p in pts:
+        if not isinstance(p, dict):
+            raise BadData(f'{what}: point is not an object')
+        check_when(p, what)
+        for f in fields:
+            check_num(p.get(f), f, what, allow_none=True)
+
+
+def validate(key, res):
+    """Raise BadData unless res has exactly the shape and value ranges the page expects."""
+    if not isinstance(res, dict) or not isinstance(res.get('latest'), dict):
+        raise BadData(f'{key}: missing latest')
+    check_text(res.get('label'), f'{key}.label')
+    L = res['latest']
+    check_when(L, f'{key}.latest')
+    if key == 'cpi':
+        gen = L.get('general')
+        if not isinstance(gen, dict) or not isinstance(gen.get('combined'), dict):
+            raise BadData('cpi: missing combined index')
+        for sector, v in gen.items():
+            if sector not in ('rural', 'urban', 'combined') or not isinstance(v, dict):
+                raise BadData(f'cpi: unexpected sector {sector!r}')
+            check_num(v.get('index'), 'index', f'cpi.{sector}', allow_none=sector != 'combined')
+            check_num(v.get('inflation'), 'inflation', f'cpi.{sector}', allow_none=sector != 'combined')
+        divs = L.get('divisions')
+        if not isinstance(divs, list) or len(divs) > 30:
+            raise BadData('cpi: bad divisions')
+        for d in divs:
+            check_text(d.get('division'), 'cpi.division')
+            check_num(d.get('index'), 'index', 'cpi.division', allow_none=True)
+            check_num(d.get('inflation'), 'inflation', 'cpi.division', allow_none=True)
+        check_points(res.get('series'), ['inflation'], 'cpi.series')
+    elif key == 'unemployment':
+        check_num(L.get('value'), 'value', 'unemployment.latest')
+        check_points(res.get('series'), ['value'], 'unemployment.series')
+    elif key == 'iip':
+        check_num(L.get('index'), 'index', 'iip.latest', allow_none=True)
+        check_num(L.get('growth'), 'growth', 'iip.latest')
+        check_points(res.get('series'), ['index', 'growth'], 'iip.series')
+    else:
+        raise BadData(f'unknown source {key!r}')
+
+
 def load_existing():
     """Last good copy, or an empty structure if the file is missing or damaged."""
     try:
@@ -114,6 +194,7 @@ def main():
     for key, fn in (('cpi', fetch_cpi), ('unemployment', fetch_unemployment), ('iip', fetch_iip)):
         try:
             res = fn()
+            validate(key, res)
             ok += 1
             old = live['sources'].get(key, {})
             old_data = {k: v for k, v in old.items() if k != 'fetched_at'}

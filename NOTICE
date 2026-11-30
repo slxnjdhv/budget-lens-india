@@ -13,3 +13,7 @@ Data credits: figures derived from the Household Consumption Expenditure Survey
 2023-24 and the Periodic Labour Force Survey, Ministry of Statistics and Programme
 Implementation (MoSPI), Government of India. MoSPI is not responsible for this
 software or its results.
+
+Fonts in budget-lens/fonts/: IBM Plex Sans and IBM Plex Mono (IBM Corp.), Noto Sans
+Devanagari (The Noto Project Authors) and Space Grotesk (The Space Grotesk Project
+Authors), licensed under the SIL Open Font License 1.1. See budget-lens/fonts/OFL.txt.

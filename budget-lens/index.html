@@ -3,8 +3,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Budget Lens India</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Df8eYc0Ll2sw8+i0aD25gi7ZnbB6J+bYuu9fV+owQcI='; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: control ledger on the left, results on the right; results first on phones. */
 :root {
@@ -312,15 +312,19 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
         </div>
         <textarea id="export-box" aria-label="Exported data" readonly hidden></textarea>
         <ul class="method" style="margin-top:12px">
-          <li>Population: 6,000 households (64% of people rural; average size 4.4 rural, 3.9 urban, assumed). Monthly per-person spending (MPCE) is drawn from the 12 fractile-class averages in HCES 2023-24 (MoSPI press note, December 2024), separately for rural and urban. The top 5% follows a Pareto tail (α = 3), and the top <span id="m-top"></span> is stretched further (Pareto α = <span id="m-alpha"></span>) so that income-tax revenue is close to official collections, because surveys miss the richest households. Weights scale the sample to 142 crore people.</li>
-          <li>Income: spending divided by (1 − saving rate); the saving rate rises from 0% to 50% with MPCE (assumed).</li>
+          <li>Population: 6,000 households (64% of people rural; average size 4.4 rural, 3.9 urban, assumed). Monthly per-person spending (MPCE) is drawn from the 12 fractile-class averages in HCES 2023-24 (MoSPI press note, December 2024), separately for rural and urban. The top 5% follows a Pareto tail (α = 3). Because surveys miss the richest households, the top <span id="m-top"></span> is then replaced by a Pareto tail (α = <span id="m-alpha"></span>) starting at the spending of the first household in it, so that income-tax revenue is close to official collections. The tail is drawn at evenly spaced quantiles (the same for every random seed) and oversampled 10 times, each tail household carrying a tenth of the weight, so a few large households cannot swing the results. Weights scale the sample to 142 crore people.</li>
+          <li>Income: spending divided by (1 − saving rate); the saving rate rises with MPCE (0.10 + 0.15 × ln(MPCE/3,000), between 0% and 80%), giving an overall saving rate of about 33%, about 52% for the top 10% and 66% for the top 1%, close to survey estimates (PRICE ICE 360° 2016, as reported: 34%, about 52% and 68%).</li>
           <li>Spending shares: HCES 2023-24 item-group shares at the rural and urban averages, mapped to GST categories, with Engel-curve slopes (assumed) so the food share falls as spending rises.</li>
           <li>Income tax: new-regime slabs per earner after the standard deduction, 87A rebate with marginal relief, surcharge (10% above ₹50 lakh, 15% above ₹1 crore, 25% above ₹2 crore, with marginal relief at each threshold), 4% cess. Two-earner households split income 65:35. Old regime: slabs 0/5/20/30%, ₹50,000 standard deduction, nil tax up to ₹5 lakh taxable, surcharge up to 37%; deductions (80C, 80D, NPS, home-loan interest, 80TTA, HRA) are drawn by income band from CBDT and Receipt Budget evidence, and each earner pays under whichever regime is cheaper.</li>
+          <li>GST items: each GST category is split into items (for example, biscuits, ghee, two-wheelers, medicines) using HCES 2023-24 item-group shares (NSS Report 592); splits inside a group that MoSPI does not publish are assumed. Each item has its own rate now and before 22 September 2025 (GST Council, 3 September 2025). The GST control for a category sets the rate of its standard-rated items; other items keep their own rates. Medicines and stationery, inside the otherwise untaxed spending, are taxed too. Only 54.7% of survey spending is treated as effectively bearing GST (purchases from unregistered or composition-scheme sellers, retail margins), calibrated so that the September 2025 rate changes cost about ₹93,300 crore, the government's gross estimate.</li>
           <li>GST and fuel taxes: a share θ of any tax change passes to consumer prices (θ set under Assumptions). With "People buy less" on, quantities respond with constant price elasticities (fresh food −0.3, packaged food −0.6, clothing −0.8, durables −1.0, services −0.8, tobacco −0.4, fuel −0.3), and the household loss is the compensating variation. Revenue uses the new quantities; the part not passed on is borne by producers and is not assigned to households. Fuel taxes already built into prices are not counted; only changes to them are.</li>
           <li>Welfare: free grain valued at ₹30 per kg; rural jobs-guarantee work (MGNREGA until June 2026, now VB-G RAM G) is offered to about 45% of rural households in the poorest half (about 5.5 crore households); PM-KISAN goes to about 48% of rural households (about 9.8 crore). Cash transfers, grain and MGNREGA are targeted by income decile.</li>
-          <li>Uncertainty: every result is recomputed on four alternative populations (different random draws, top-income tails and saving rates). KPI ranges show the lowest and highest result.</li>
+          <li>Uncertainty: every result is recomputed on 16 alternative populations. Each has its own random draw and an evenly spread (Halton) combination of: top-income tail share 3–5% and Pareto α 1.58–1.67 (around the calibrated 4% and 1.625), saving rate ±3 percentage points, and spread within fractile classes ±8–16%. KPI ranges show the lowest and highest result across these populations and the main one.</li>
+          <li>Pass-through: by default the same share θ applies to tax cuts and rises. The model also accepts separate shares for cuts and rises (used in the research tests in tools/research/), because Indian evidence suggests cuts reach prices less fully.</li>
+          <li>Progressivity (in the JSON export): Kakwani indices for income tax, GST and fuel taxes, and all taxes (people ranked by pre-tax income per person), the indirect-tax Kakwani on a consumption base, the redistributive effect (Gini before tax minus Gini of disposable income), and tax burdens by income decile and by consumption decile.</li>
           <li>Disposable income = income − income tax − GST and fuel-tax burden + transfers. Deciles rank households by per-person income. Poverty line: ₹2,000 per person per month (illustrative). Gini is computed over people.</li>
           <li>Not modelled: state taxes, corporate tax, effects on growth, jobs or inflation.</li>
+          <li>Model version <span id="m-version"></span>. Changes that move results are listed in CHANGELOG.md in the source repository; share codes record the version they were made with.</li>
         </ul>
       </section>
     </main>
@@ -421,6 +425,117 @@ const MODEL = (() => {
   ];
   const FUEL = { id: 'fuel', rural: 13.70, urban: 14.05, slope: -1, elast: -0.3 };
   const OTHER = [FUEL, { id: 'exempt' }];
+
+  // GST items inside each category. r / u: weight in the category (rural / urban), in % of MPCE, from HCES
+  // 2023-24 item groups (NSS Report 592, Statements 4R and 4U, p. S21 and S27). law: GST rate now (%); pre: rate
+  // before 22 Sept 2025 (GST Council, 3 Sept 2025, PIB release Annexures I and III). Rates are effective rates
+  // including the old compensation cess where one applied. lever: the category's GST control sets this item's rate.
+  // Splits inside an HCES group are marked "assumed" (MoSPI publishes no finer split); see data/gst_items.md.
+  const GST_ITEMS = {
+    food: [
+      { id: 'cereal', r: 4.99, u: 3.76, law: 0, pre: 0, lever: true },
+      { id: 'veg', r: 6.03, u: 4.12, law: 0, pre: 0, lever: true },
+      { id: 'fruit', r: 2.66, u: 2.61, law: 0, pre: 0, lever: true },
+      { id: 'dryfruit', r: 1.19, u: 1.26, law: 5, pre: 12 },
+      { id: 'eggmeat', r: 4.92, u: 3.56, law: 0, pre: 0, lever: true },
+      { id: 'milk', r: 8.44 * 0.80, u: 7.19 * 0.80, law: 0, pre: 0, lever: true },      // assumed 80% liquid milk
+      { id: 'ghee', r: 8.44 * 0.12, u: 7.19 * 0.12, law: 5, pre: 12 },                  // assumed 12% ghee, butter, cheese
+      { id: 'paneer', r: 8.44 * 0.08, u: 7.19 * 0.08, law: 0, pre: 5 }                   // assumed 8% paneer, UHT milk
+    ],
+    packaged: [
+      { id: 'pulses', r: 2.04, u: 1.40, law: 0, pre: 0 },
+      { id: 'sugar', r: 0.78, u: 0.50, law: 5, pre: 5, lever: true },
+      { id: 'salt', r: 0.11, u: 0.07, law: 0, pre: 0 },
+      { id: 'spices', r: 3.27, u: 2.30, law: 5, pre: 5, lever: true },
+      { id: 'oil', r: 2.77, u: 1.82, law: 5, pre: 5, lever: true },
+      { id: 'served', r: 9.84 * 0.45, u: 11.09 * 0.45, law: 5, pre: 5 },                // assumed 45% cooked meals and served drinks
+      { id: 'teacof', r: 9.84 * 0.15, u: 11.09 * 0.15, law: 5, pre: 5, lever: true },   // assumed 15% tea, coffee and similar at 5%
+      { id: 'proc18', r: 9.84 * 0.15, u: 11.09 * 0.15, law: 5, pre: 18, lever: true },  // assumed 15% biscuits, chocolate, ice cream (18 → 5)
+      { id: 'proc12', r: 9.84 * 0.15, u: 11.09 * 0.15, law: 5, pre: 12, lever: true },  // assumed 15% namkeen, sauces, juices, pasta (12 → 5)
+      { id: 'softdrink', r: 9.84 * 0.10, u: 11.09 * 0.10, law: 40, pre: 40 }            // assumed 10% aerated drinks (28% + 12% cess → 40%)
+    ],
+    clothing: [
+      { id: 'cloth1k', r: 5.67 * 0.60, u: 4.80 * 0.60, law: 5, pre: 5, lever: true },   // assumed 60% items up to ₹1,000
+      { id: 'cloth2k', r: 5.67 * 0.30, u: 4.80 * 0.30, law: 5, pre: 12, lever: true },  // assumed 30% items ₹1,000–2,500
+      { id: 'clothhi', r: 5.67 * 0.10, u: 4.80 * 0.10, law: 18, pre: 12 },              // assumed 10% items above ₹2,500
+      { id: 'shoe', r: 0.96 * 0.90, u: 0.86 * 0.90, law: 5, pre: 12, lever: true },     // assumed 90% footwear up to ₹2,500
+      { id: 'shoehi', r: 0.96 * 0.10, u: 0.86 * 0.10, law: 18, pre: 18 }
+    ],
+    // Durables split: all assumed (HCES publishes only the total, 6.48 / 6.87).
+    durables: [
+      { id: 'jewel', r: 6.48 * 0.20, u: 6.87 * 0.20, law: 3, pre: 3 },
+      { id: 'twowheel', r: 6.48 * 0.20, u: 6.87 * 0.20, law: 18, pre: 28, lever: true },
+      { id: 'smallcar', r: 6.48 * 0.07, u: 6.87 * 0.07, law: 18, pre: 29, lever: true },
+      { id: 'bigcar', r: 6.48 * 0.03, u: 6.87 * 0.03, law: 40, pre: 48 },
+      { id: 'tvac', r: 6.48 * 0.10, u: 6.87 * 0.10, law: 18, pre: 28, lever: true },
+      { id: 'phone', r: 6.48 * 0.12, u: 6.87 * 0.12, law: 18, pre: 18, lever: true },
+      { id: 'fridge', r: 6.48 * 0.08, u: 6.87 * 0.08, law: 18, pre: 18, lever: true },
+      { id: 'furniture', r: 6.48 * 0.13, u: 6.87 * 0.13, law: 18, pre: 18, lever: true },
+      { id: 'utensil', r: 6.48 * 0.05, u: 6.87 * 0.05, law: 5, pre: 12 },
+      { id: 'bicycle', r: 6.48 * 0.02, u: 6.87 * 0.02, law: 5, pre: 12 }
+    ],
+    services: [
+      { id: 'toilet', r: 2.87, u: 3.04, law: 5, pre: 18 },                               // soap, shampoo, toothpaste (most 18 → 5)
+      { id: 'hhcons18', r: 2.33 * 0.70, u: 2.11 * 0.70, law: 18, pre: 18, lever: true }, // assumed 70% detergents, cleaners
+      { id: 'hhcons12', r: 2.33 * 0.30, u: 2.11 * 0.30, law: 5, pre: 12 },              // assumed 30% matches, candles, other (12 → 5)
+      { id: 'entertain', r: 1.02, u: 1.77, law: 18, pre: 18, lever: true },
+      { id: 'domestic', r: 5.25 * 0.30, u: 5.72 * 0.30, law: 0, pre: 0 },               // assumed 30% domestic help and other untaxed services
+      { id: 'salon', r: 5.25 * 0.15, u: 5.72 * 0.15, law: 5, pre: 18 },                 // assumed 15% barber, beauty, gym
+      { id: 'telecom', r: 5.25 * 0.55, u: 5.72 * 0.55, law: 18, pre: 18, lever: true }  // assumed 55% phone, internet, repairs
+    ],
+    sin: [
+      // Tobacco and pan masala: the old 28% plus cess stayed until 1 Feb 2026, then became 40%; treated as unchanged.
+      { id: 'tobacco', r: 1, u: 1, law: 40, pre: 40, lever: true }
+    ],
+    // Taxed items inside the "exempt" remainder: r / u are % of MPCE, not category weights.
+    exempt: [
+      { id: 'medicine', r: 4.58 * 0.65, u: 3.89 * 0.65, law: 5, pre: 12 },              // assumed 65% of non-hospital medical is medicines
+      { id: 'meddevice', r: 4.58 * 0.05, u: 3.89 * 0.05, law: 5, pre: 12 },             // assumed 5% devices, spectacles
+      { id: 'stationery', r: 3.24 * 0.10, u: 5.97 * 0.10, law: 0, pre: 12 }             // assumed 10% of education is notebooks, pencils
+    ]
+  };
+  // Category weights → fractions. Exempt items keep their % of MPCE.
+  const ITEM_FRAC = { rural: {}, urban: {} };
+  for (const [cat, items] of Object.entries(GST_ITEMS)) for (const area of ['rural', 'urban']) {
+    const k = area === 'rural' ? 'r' : 'u';
+    const tot = cat === 'exempt' ? 100 : items.reduce((s, it) => s + it[k], 0);
+    ITEM_FRAC[area][cat] = items.map(it => it[k] / tot);
+  }
+  // Rate of one item under a policy: an item-level override (p.gstItems), else the category control for lever
+  // items, else the item's current-law rate.
+  function itemRate(p, cat, it) {
+    if (p.gstItems && p.gstItems[it.id] != null) return p.gstItems[it.id];
+    return it.lever && p.gst && p.gst[cat] != null ? p.gst[cat] : it.law;
+  }
+  // Calibrated (30 Nov 2026) so the September 2025 rate changes cost ≈ ₹93,300 crore (gross, Finance Minister,
+  // Lok Sabha, 15 Dec 2025). With full coverage (1) the item-level model gives ₹1.66 lakh crore, 1.78 times that.
+  const GST_COVERAGE = 0.547;
+  // Rates before 22 Sept 2025, as item-level overrides (used by the "GST before Sept 2025" preset).
+  const PRE_GST2 = {};
+  for (const items of Object.values(GST_ITEMS)) for (const it of items) PRE_GST2[it.id] = it.pre;
+  // Per rupee of spending in each category: revenue and household burden, for a move from prices that embed
+  // policy pg to policy p. Everything in taxEffect is proportional to spending, so this is computed once per
+  // run instead of once per household and item.
+  // GST_COVERAGE: share of survey-measured spending that effectively bears GST at the statutory rate. Below 1
+  // because many purchases come from unregistered or composition-scheme sellers (taxed only on their purchases,
+  // or at 1% of turnover) and because survey spending is at retail prices. Calibrated (see data/gst_items.md).
+  function gstFactors(p, pg, A) {
+    const out = {}, k = A.gstCoverage != null ? A.gstCoverage : GST_COVERAGE;
+    for (const area of ['rural', 'urban']) {
+      out[area] = {};
+      for (const [cat, items] of Object.entries(GST_ITEMS)) {
+        const el = A.elastic ? (cat === 'exempt' ? -0.3 : (CATS.find(c => c.id === cat) || {}).elast || 0) : 0;
+        let rev = 0, burden = 0;
+        items.forEach((it, i) => {
+          const t0 = k * itemRate(pg, cat, it) / 100, t1 = k * itemRate(p, cat, it) / 100;
+          const e = taxEffect(ITEM_FRAC[area][cat][i], t0, t1, passShare(A, t0, t1), el);
+          rev += e.rev; burden += e.burden;
+        });
+        out[area][cat] = { rev, burden };
+      }
+    }
+    return out;
+  }
   const FRACTILE_SHARE = [0.05, 0.05, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.05, 0.05];
   const MPCE_RURAL = [1677, 2126, 2473, 2833, 3162, 3498, 3866, 4304, 4885, 5763, 6929, 10137];
   const MPCE_URBAN = [2376, 3093, 3687, 4353, 4979, 5622, 6334, 7199, 8353, 10139, 12817, 20310];
@@ -428,8 +543,17 @@ const MODEL = (() => {
   const PERSONS = 1.42e9;
   const POVERTY_LINE = 2000 * 12;
   const GRAIN_PRICE = 30;
-  // Calibrated so current-law income tax ≈ ₹12 lakh crore and the Budget 2025 slab change costs ≈ ₹0.9 lakh crore.
-  const DEFAULT_OPT = { topShare: 0.03, topAlpha: 1.5, saveShift: 0 };
+  // topAlpha is calibrated (30 Nov 2026, tools/research/analysis.html) so that individuals' income tax under current
+  // law ≈ ₹11 lakh crore: non-corporate tax was ₹12.41 lakh crore in 2025-26 (provisional, Lok Sabha Q 3502,
+  // 10 Aug 2026) and includes firms, HUFs and others, assumed to pay about 11%. topShare (4%) was chosen so the
+  // Budget 2025 slab change costs ≈ ₹1 lakh crore (model 0.99). α = 1.625 is close to published estimates for
+  // India's top 1% (about 1.6; Bharti et al. 2024, WIL WP 2024/09, Table 2).
+  // jitter: half-width of the log-uniform spread of MPCE inside each fractile class.
+  // tailAlpha: Pareto shape of MPCE inside the top fractile class (top 5%).
+  // stratTop: stratified draws for the top-income correction (see buildPopulation).
+  // Saving: saveShift, saveSlope and saveCap give an overall saving rate of about 33%, about 52% for the top 10%
+  // and 66% for the top 1% (survey evidence: PRICE ICE 360° 2016, as reported: 34%, about 52% and 68%).
+  const DEFAULT_OPT = { topShare: 0.04, topAlpha: 1.625, saveShift: 0.05, jitter: 0.12, tailAlpha: 3, stratTop: true, topOversample: 10, saveCap: 0.8, saveSlope: 0.15 };
 
   // Old regime: share of earners claiming each deduction and average amount among claimants, by gross income
   // per earner. Assumptions calibrated to CBDT ITR statistics AY 2023-24 and Receipt Budget revenue-forgone
@@ -476,7 +600,11 @@ const MODEL = (() => {
     s.exempt = 1 - used;
     return s;
   }
-  function savingRate(mpce, shift) { return Math.min(0.5, Math.max(0, 0.05 + (shift || 0) + 0.09 * Math.log(mpce / 3000))); }
+  // Saving rate rises with MPCE up to a cap (DEFAULT_OPT.saveCap). The cap matters only for the richest households.
+  function savingRate(mpce, shift, cap, slope) {
+    const s = 0.05 + (shift == null ? DEFAULT_OPT.saveShift : shift) + (slope == null ? DEFAULT_OPT.saveSlope : slope) * Math.log(mpce / 3000);
+    return Math.min(cap == null ? DEFAULT_OPT.saveCap : cap, Math.max(0, s));
+  }
 
   function buildPopulation(n, seed, options) {
     const opt = Object.assign({}, DEFAULT_OPT, options || {});
@@ -489,30 +617,51 @@ const MODEL = (() => {
       for (; k < 11; k++) { acc += FRACTILE_SHARE[k]; if (u < acc) break; }
       const mean = (urban ? MPCE_URBAN : MPCE_RURAL)[k];
       let mpce;
-      if (k === 11) { const a = 3; mpce = mean * (a - 1) / a * Math.pow(1 - r(), -1 / a); }
-      else mpce = mean * Math.exp((r() * 2 - 1) * 0.12);
+      if (k === 11) { const a = opt.tailAlpha; mpce = mean * (a - 1) / a * Math.pow(1 - r(), -1 / a); }
+      else mpce = mean * Math.exp((r() * 2 - 1) * opt.jitter);
       hh.push({ urban, size, mpce, surveyMpce: mpce, mgnOffer: !urban && r() < 0.45, farmer: !urban && r() < 0.48 });
     }
     hh.sort((a, b) => a.mpce - b.mpce);
-    for (let i = Math.floor(n * (1 - opt.topShare)); i < n; i++) hh[i].mpce *= Math.min(150, Math.pow(1 - r(), -1 / opt.topAlpha));
+    // Top-income correction for the top topShare of households.
+    // stratTop (default): the top tail is a Pareto distribution with shape topAlpha starting at the MPCE of the
+    // first household in the tail. Household j of m (in spending order) gets the tail's quantile at (j + 0.5)/m,
+    // so the tail is the same for every random seed and keeps the spending ranking. (Multiplying random draws
+    // by a random Pareto factor, the older method, gives a tail with infinite variance: income-tax revenue then
+    // swings by a factor of two or more between random seeds.)
+    // Oversampling: the m tail households are replaced by m × topOversample households, each with weight
+    // 1/topOversample and its own household size, so a few large households no longer decide the result.
+    const top0 = Math.floor(n * (1 - opt.topShare)), m = n - top0;
+    hh.forEach(h => { h.w = 1; });
+    if (opt.stratTop) {
+      const xmin = hh[top0].mpce, K = m * opt.topOversample, tail = [];
+      for (let j = 0; j < K; j++) {
+        const src = hh[top0 + Math.floor(j * m / K)];
+        const size = Math.max(1, Math.round((src.urban ? 3.9 : 4.4) + 1.4 * normal(r)));
+        const mpce = Math.max(src.mpce, xmin * Math.min(150, Math.pow(1 - (j + 0.5) / K, -1 / opt.topAlpha)));
+        tail.push({ urban: src.urban, size, mpce, surveyMpce: src.surveyMpce, mgnOffer: src.mgnOffer, farmer: src.farmer, w: 1 / opt.topOversample });
+      }
+      hh.length = top0;
+      hh.push(...tail);
+    } else {
+      for (let i = top0; i < n; i++) hh[i].mpce *= Math.min(150, Math.pow(1 - r(), -1 / opt.topAlpha));
+    }
     const r2 = mulberry(seed + 7); // separate stream so deductions do not disturb the calibrated draws
     for (const h of hh) {
       h.cons = h.mpce * h.size * 12;
-      h.income = h.cons / (1 - savingRate(h.mpce, opt.saveShift));
+      h.income = h.cons / (1 - savingRate(h.mpce, opt.saveShift, opt.saveCap, opt.saveSlope));
       h.earners = (h.income > 300000 && r() < 0.35) ? 2 : 1;
       h.split = h.earners === 2 ? [0.65, 0.35] : [1];
       h.ded = h.split.map(f => drawDeductions(h.income * f, r2));
       h.shares = sharesFor(h.urban, h.mpce);
     }
+    // Deciles of households (by weight), ranked by per-person income.
     const sorted = hh.slice().sort((a, b) => a.income / a.size - b.income / b.size);
-    sorted.forEach((h, k) => { h.decile = Math.floor(k * 10 / n) + 1; });
-    const decileMax = Array.from({ length: 10 }, (_, d) => {
-      const lastH = sorted[Math.min(n - 1, Math.floor((d + 1) * n / 10) - 1)];
-      return lastH.income / lastH.size;
-    });
-    const mpceSorted = hh.map(h => ({ m: h.mpce, w: h.size })).sort((a, b) => a.m - b.m);
-    const totalPeople = hh.reduce((s, h) => s + h.size, 0);
-    return { hh, weight: PERSONS / totalPeople, decileMax, mpceSorted, totalPeople, opt };
+    const totHh = hh.reduce((s, h) => s + h.w, 0), decileMax = new Array(10).fill(0);
+    let cw = 0;
+    sorted.forEach(h => { h.decile = Math.min(10, Math.floor(cw * 10 / totHh + 1e-9) + 1); cw += h.w; decileMax[h.decile - 1] = h.income / h.size; });
+    const mpceSorted = hh.map(h => ({ m: h.mpce, w: h.size * h.w })).sort((a, b) => a.m - b.m);
+    const totalPeople = hh.reduce((s, h) => s + h.size * h.w, 0);
+    return { hh, weight: PERSONS / totalPeople, decileMax, mpceSorted, totalPeople, households: totHh, opt };
   }
 
   function surchargeRate(taxable) { return taxable > 2e7 ? 0.25 : taxable > 1e7 ? 0.15 : taxable > 5e6 ? 0.10 : 0; }
@@ -578,20 +727,31 @@ const MODEL = (() => {
   }
   function transfers(h, p, decile) { return transferParts(h, p, decile).total; }
 
-  function evaluate(h, p, pg, A) {
+  // Share of a tax change passed to prices. A.pass applies to every change unless A.passCut (tax cuts)
+  // or A.passRise (tax rises) is set; evidence for India suggests cuts pass through less than rises.
+  function passShare(A, t0, t1) {
+    if (t1 < t0 && A.passCut != null) return A.passCut / 100;
+    if (t1 > t0 && A.passRise != null) return A.passRise / 100;
+    return A.pass / 100;
+  }
+  // GST on one household from per-rupee factors F (gstFactors). The taxed items in the exempt remainder are a
+  // fixed share of total spending (about 3.5%, always below the exempt share, which is at least 5%).
+  function gstOn(cons, shares, urban, F) {
+    const f = F[urban ? 'urban' : 'rural'];
+    let rev = 0, burden = 0;
+    for (const c of CATS) { const s = cons * shares[c.id]; rev += s * f[c.id].rev; burden += s * f[c.id].burden; }
+    rev += cons * f.exempt.rev; burden += cons * f.exempt.burden;
+    return { rev, burden };
+  }
+  function evaluate(h, p, F, A) {
     let it = 0, oldN = 0, filers = 0;
     h.split.forEach((f, i) => {
       const gross = h.income * f, et = earnerTax(gross, h.ded[i], p);
       it += et.tax;
       if (gross > 4e5) { filers++; if (et.old) oldN++; }
     });
-    const theta = A.pass / 100;
-    let gstRev = 0, gst = 0;
-    for (const c of CATS) {
-      const e = taxEffect(h.cons * h.shares[c.id], pg[c.id] / 100, p.gst[c.id] / 100, theta, A.elastic ? c.elast : 0);
-      gstRev += e.rev; gst += e.burden;
-    }
-    const fe = fuelEffect(h.cons * h.shares.fuel, p.fuel, theta, A.elastic ? FUEL.elast : 0);
+    const g = gstOn(h.cons, h.shares, h.urban, F), gstRev = g.rev, gst = g.burden;
+    const fe = fuelEffect(h.cons * h.shares.fuel, p.fuel, passShare(A, 0, p.fuel), A.elastic ? FUEL.elast : 0);
     const parts = transferParts(h, p, h.decile), tr = parts.total;
     return { it, gstRev, gst, fuelRev: fe.rev, fuel: fe.burden, tr, parts, disp: h.income - it - gst - fe.burden + tr, oldN, filers };
   }
@@ -612,6 +772,29 @@ const MODEL = (() => {
     if (pts[pts.length - 1][0] < 0.999) pts.push([1, 1]);
     return { gini: 1 - 2 * area, pts };
   }
+  // Concentration index of valKey (household total) over households already sorted by the ranking
+  // variable (per person); people-weighted. When the sort key is valKey itself it is the Gini coefficient.
+  function concIndex(sorted, valKey) {
+    let totW = 0, totV = 0;
+    for (const x of sorted) { totW += x.size; totV += x[valKey]; }
+    if (!totV) return 0;
+    let cw = 0, cv = 0, area = 0;
+    for (const x of sorted) { const pw = cw, pv = cv; cw += x.size / totW; cv += x[valKey] / totV; area += (cw - pw) * (cv + pv) / 2; }
+    return 1 - 2 * area;
+  }
+  const sortBy = (items, key) => items.slice().sort((a, b) => a[key] / a.size - b[key] / b.size);
+  // Tax burden as a share of income and of consumption, by decile of per-person income or consumption.
+  function burdenBy(s) {
+    const totW = s.reduce((a, x) => a + x.size, 0);
+    const d = Array.from({ length: 10 }, (_, i) => ({ decile: i + 1, people: 0, income: 0, cons: 0, it: 0, ind: 0, tr: 0 }));
+    let cw = 0;
+    for (const x of s) {
+      const k = Math.min(9, Math.floor(cw / totW * 10)); cw += x.size;
+      const q = d[k]; q.people += x.size; q.income += x.income; q.cons += x.cons; q.it += x.it; q.ind += x.ind; q.tr += x.tr;
+    }
+    return d.map(q => ({ decile: q.decile, itPctIncome: q.it / q.income * 100, indPctIncome: q.ind / q.income * 100,
+      indPctCons: q.ind / q.cons * 100, trPctIncome: q.tr / q.income * 100 }));
+  }
   function poverty(items, key) {
     let poor = 0, all = 0;
     for (const x of items) { all += x.size; if (x[key] / x.size < POVERTY_LINE) poor += x.size; }
@@ -624,24 +807,47 @@ const MODEL = (() => {
     const tot = { bIt: 0, nIt: 0, bGst: 0, nGst: 0, bFuel: 0, nFuel: 0, bTr: 0, nTr: 0, payers: 0 };
     const dec = Array.from({ length: 10 }, (_, i) => ({ decile: i + 1, n: 0, income: 0, bDisp: 0, nDisp: 0, bTax: 0, nIt: 0, nGst: 0, nTr: 0 }));
     const rows = [];
-    let gain = 0, lose = 0;
+    let gain = 0, lose = 0, totW = 0;
+    // pg: the GST built into today's prices, either a policy (with item detail) or a map of category rates.
+    const pgP = pg && pg.gst ? pg : { gst: pg };
+    const Fb = gstFactors(baseP, pgP, A), Fn = gstFactors(newP, pgP, A);
     for (const h of hh) {
-      const b = evaluate(h, baseP, pg, A), n = evaluate(h, newP, pg, A);
-      rows.push({ size: h.size, bDisp: b.disp, nDisp: n.disp });
-      tot.bIt += b.it; tot.nIt += n.it; tot.bGst += b.gstRev; tot.nGst += n.gstRev;
-      tot.bFuel += b.fuelRev; tot.nFuel += n.fuelRev; tot.bTr += b.tr; tot.nTr += n.tr;
-      if (b.it > 0) tot.payers++;
-      tot.oldN = (tot.oldN || 0) + n.oldN; tot.filers = (tot.filers || 0) + n.filers;
-      for (const k of ['cash', 'pds', 'mgn', 'kisan']) { tot['d_' + k] = (tot['d_' + k] || 0) + n.parts[k] - b.parts[k]; }
+      const b = evaluate(h, baseP, Fb, A), n = evaluate(h, newP, Fn, A), w = h.w;
+      // Rows hold weighted household totals; size is weighted people, so per-person values are unchanged.
+      rows.push({ size: h.size * w, bDisp: b.disp * w, nDisp: n.disp * w, income: h.income * w, cons: h.cons * w,
+        it: n.it * w, ind: (n.gst + n.fuel) * w, tax: (n.it + n.gst + n.fuel) * w, tr: n.tr * w,
+        bIt: b.it * w, bInd: (b.gst + b.fuel) * w, bTax: (b.it + b.gst + b.fuel) * w });
+      totW += w;
+      tot.bIt += b.it * w; tot.nIt += n.it * w; tot.bGst += b.gstRev * w; tot.nGst += n.gstRev * w;
+      tot.bFuel += b.fuelRev * w; tot.nFuel += n.fuelRev * w; tot.bTr += b.tr * w; tot.nTr += n.tr * w;
+      if (b.it > 0) tot.payers += w;
+      tot.oldN = (tot.oldN || 0) + n.oldN * w; tot.filers = (tot.filers || 0) + n.filers * w;
+      for (const k of ['cash', 'pds', 'mgn', 'kisan']) { tot['d_' + k] = (tot['d_' + k] || 0) + (n.parts[k] - b.parts[k]) * w; }
       const ch = (n.disp - b.disp) / b.disp;
-      if (ch > 0.001) gain++; else if (ch < -0.001) lose++;
+      if (ch > 0.001) gain += w; else if (ch < -0.001) lose += w;
       const d = dec[h.decile - 1];
-      d.n++; d.income += h.income; d.bDisp += b.disp; d.nDisp += n.disp;
-      d.bTax += b.it + b.gst + b.fuel; d.nIt += n.it; d.nGst += n.gst + n.fuel; d.nTr += n.tr;
+      d.n += w; d.income += h.income * w; d.bDisp += b.disp * w; d.nDisp += n.disp * w;
+      d.bTax += (b.it + b.gst + b.fuel) * w; d.nIt += n.it * w; d.nGst += (n.gst + n.fuel) * w; d.nTr += n.tr * w;
     }
     const toCr = v => v * weight / 1e7;
     const bL = lorenzAndGini(rows, 'bDisp'), nL = lorenzAndGini(rows, 'nDisp');
+    // Progressivity (people ranked by pre-tax income per person). Kakwani = concentration index of the tax
+    // minus the Gini of pre-tax income: above 0 is progressive. Redistributive effect = Gini of pre-tax
+    // income minus Gini of disposable income.
+    const byInc = sortBy(rows, 'income'), byCons = sortBy(rows, 'cons');
+    const gPre = concIndex(byInc, 'income');
+    const kak = (k) => concIndex(byInc, k) - gPre;
+    const progress = {
+      giniPre: gPre,
+      next: { kakwaniIt: kak('it'), kakwaniInd: kak('ind'), kakwaniTax: kak('tax'), redistribution: gPre - nL.gini },
+      base: { kakwaniIt: kak('bIt'), kakwaniInd: kak('bInd'), kakwaniTax: kak('bTax'), redistribution: gPre - bL.gini },
+      // Indirect-tax Kakwani on a consumption base: tax concentration and Gini both ranked by consumption.
+      kakwaniIndCons: concIndex(byCons, 'ind') - concIndex(byCons, 'cons')
+    };
     return {
+      progress,
+      burdenByIncome: burdenBy(byInc),
+      burdenByCons: burdenBy(byCons),
       revenue: {
         base: { it: toCr(tot.bIt), gst: toCr(tot.bGst), fuel: toCr(tot.bFuel), tr: toCr(tot.bTr) },
         next: { it: toCr(tot.nIt), gst: toCr(tot.nGst), fuel: toCr(tot.nFuel), tr: toCr(tot.nTr) },
@@ -649,9 +855,9 @@ const MODEL = (() => {
         delta: { it: toCr(tot.nIt - tot.bIt), gst: toCr(tot.nGst - tot.bGst), fuel: toCr(tot.nFuel - tot.bFuel),
           cash: toCr(tot.d_cash || 0), pds: toCr(tot.d_pds || 0), mgn: toCr(tot.d_mgn || 0), kisan: toCr(tot.d_kisan || 0) }
       },
-      payerShare: tot.payers / hh.length,
+      payerShare: tot.payers / totW,
       oldShare: tot.filers ? tot.oldN / tot.filers : 0,
-      gainShare: gain / hh.length, loseShare: lose / hh.length,
+      gainShare: gain / totW, loseShare: lose / totW,
       gini: { base: bL.gini, next: nL.gini },
       lorenz: { base: bL.pts, next: nL.pts },
       poverty: { base: poverty(rows, 'bDisp'), next: poverty(rows, 'nDisp') },
@@ -676,13 +882,15 @@ const MODEL = (() => {
   function personal(pop, user, baseP, newP, pg, A) {
     const income = user.earners.reduce((s, v) => s + v, 0);
     const decile = decileOf(pop, income / Math.max(1, user.size));
-    const theta = A.pass / 100;
+    const pgP = pg && pg.gst ? pg : { gst: pg };
     const one = p => {
       let it = 0, oldUsed = false;
       user.earners.forEach((e, i) => { const et = earnerTax(e, i === 0 ? (user.ded || 0) : 0, p); it += et.tax; if (et.old) oldUsed = true; });
+      // Each category's spending is split into GST items as for model households of the same area.
+      const F = gstFactors(p, pgP, A)[user.urban ? 'urban' : 'rural'];
       let gst = 0;
-      for (const c of CATS) gst += taxEffect((user.spend[c.id] || 0) * 12, pg[c.id] / 100, p.gst[c.id] / 100, theta, A.elastic ? c.elast : 0).burden;
-      const fuel = fuelEffect((user.spend.fuel || 0) * 12, p.fuel, theta, A.elastic ? FUEL.elast : 0).burden;
+      for (const c of CATS) gst += (user.spend[c.id] || 0) * 12 * F[c.id].burden;
+      const fuel = fuelEffect((user.spend.fuel || 0) * 12, p.fuel, passShare(A, 0, p.fuel), A.elastic ? FUEL.elast : 0).burden;
       const tr = transfers({ size: user.size, mgnOffer: user.mgn, farmer: user.farmer }, p, decile);
       return { it, gst: gst + fuel, tr, disp: income - it - gst - fuel + tr, oldUsed };
     };
@@ -695,14 +903,14 @@ const MODEL = (() => {
     const out = {};
     for (const area of ['rural', 'urban']) {
       const xs = pop.hh.filter(h => h.urban === (area === 'urban'));
-      const w = xs.reduce((s, h) => s + h.size, 0);
-      out[area] = { mpce: xs.reduce((s, h) => s + h.surveyMpce * h.size, 0) / w,
-        gini: lorenzAndGini(xs.map(h => ({ size: h.size, v: h.surveyMpce * h.size })), 'v').gini };
+      const w = xs.reduce((s, h) => s + h.size * h.w, 0);
+      out[area] = { mpce: xs.reduce((s, h) => s + h.surveyMpce * h.size * h.w, 0) / w,
+        gini: lorenzAndGini(xs.map(h => ({ size: h.size * h.w, v: h.surveyMpce * h.size * h.w })), 'v').gini };
     }
     return out;
   }
 
-  return { CATS, OTHER, FUEL, DEFAULT_OPT, buildPopulation, run, incomeTax, incomeTaxOld, earnerTax, personal, sharesFor, savingRate, AVG_MPCE, surveyCheck, taxEffect };
+  return { CATS, OTHER, FUEL, DEFAULT_OPT, buildPopulation, run, incomeTax, incomeTaxOld, earnerTax, personal, sharesFor, savingRate, AVG_MPCE, surveyCheck, taxEffect, concIndex, GST_ITEMS, PRE_GST2, itemRate };
 })();
 // ===MODEL END===
 
@@ -792,7 +1000,7 @@ const STR = {
     'macro.learn': '<b>[[multiplier|Fiscal multipliers]].</b> Money given to poorer families is mostly spent, so transfers raise demand, while taxes reduce it. The effect is larger when the economy has spare capacity. GST and fuel-tax changes move prices once, not every year.',
     'tbl.decile': 'Decile', 'tbl.hh': 'Households', 'tbl.inc': 'Avg income ₹/yr', 'tbl.chRs': 'Change ₹/yr', 'tbl.chPct': 'Change %', 'tbl.it': 'Income tax % of income', 'tbl.gst': 'GST + fuel-tax change % of income', 'tbl.tr': 'Transfers ₹/yr', 'tbl.cr': 'crore',
     'tbl.foot': 'Revenue and spending, ₹ crore a year (comparison → scenario): income tax {it} · GST {gst} · fuel-tax change {fuel} · transfers and welfare {tr}',
-    'val.th.m': 'Measure', 'val.th.model': 'Model', 'val.th.pub': 'Published', 'val.th.note': 'Note (English)', 'macro.pp': 'percentage points',
+    'val.th.m': 'Measure', 'val.th.model': 'Model', 'val.th.pub': 'Published', 'val.th.note': 'Note (English)', 'val.th.gap': 'Gap', 'val.th.kind': 'Type of check (English)', 'macro.pp': 'percentage points',
     'aria.views': 'Views', 'aria.controls': 'Policy settings', 'tip.removeItem': 'Remove item {n}: {name}', 'chart.dec.aria': 'Change in disposable income by decile: {vals}',
     'live.title': 'Latest official numbers', 'live.sub': 'Fetched automatically from MoSPI (api.mospi.gov.in); last refreshed {d}. Shown for context; the simulation itself uses Budget 2025-26 rules.',
     'live.cpi': 'Consumer price inflation', 'live.ur': 'Unemployment rate', 'live.iip': 'Industrial output growth', 'live.trend': 'last {n} months',
@@ -883,7 +1091,7 @@ const STR = {
     'macro.learn': '<b>[[multiplier|राजकोषीय गुणक]]।</b> गरीब परिवारों को दिया गया पैसा अधिकतर खर्च होता है, इसलिए हस्तांतरण माँग बढ़ाते हैं, जबकि कर उसे घटाते हैं। अर्थव्यवस्था में अतिरिक्त क्षमता होने पर असर बड़ा होता है। जीएसटी और ईंधन कर में बदलाव कीमतों को एक बार बदलते हैं, हर साल नहीं।',
     'tbl.decile': 'दशमक', 'tbl.hh': 'परिवार', 'tbl.inc': 'औसत आय ₹/वर्ष', 'tbl.chRs': 'बदलाव ₹/वर्ष', 'tbl.chPct': 'बदलाव %', 'tbl.it': 'आयकर, आय का %', 'tbl.gst': 'जीएसटी + ईंधन कर बदलाव, आय का %', 'tbl.tr': 'हस्तांतरण ₹/वर्ष', 'tbl.cr': 'करोड़',
     'tbl.foot': 'आय और खर्च, ₹ करोड़ प्रति वर्ष (तुलना → परिदृश्य): आयकर {it} · जीएसटी {gst} · ईंधन कर बदलाव {fuel} · हस्तांतरण और कल्याण {tr}',
-    'val.th.m': 'माप', 'val.th.model': 'मॉडल', 'val.th.pub': 'प्रकाशित', 'val.th.note': 'टिप्पणी (अंग्रेज़ी में)', 'macro.pp': 'प्रतिशत अंक',
+    'val.th.m': 'माप', 'val.th.model': 'मॉडल', 'val.th.pub': 'प्रकाशित', 'val.th.note': 'टिप्पणी (अंग्रेज़ी में)', 'val.th.gap': 'अंतर', 'val.th.kind': 'जाँच का प्रकार (अंग्रेज़ी में)', 'macro.pp': 'प्रतिशत अंक',
     'aria.views': 'दृश्य', 'aria.controls': 'नीति सेटिंग', 'tip.removeItem': 'वस्तु {n} हटाएँ: {name}', 'chart.dec.aria': 'दशमक के अनुसार प्रयोज्य आय में बदलाव: {vals}',
     'live.title': 'नवीनतम आधिकारिक आँकड़े', 'live.sub': 'MoSPI (api.mospi.gov.in) से अपने-आप लिए गए; आखिरी बार {d} को अपडेट। ये संदर्भ के लिए हैं; सिमुलेशन बजट 2025-26 के नियमों पर चलता है।',
     'live.cpi': 'उपभोक्ता मूल्य मुद्रास्फीति', 'live.ur': 'बेरोज़गारी दर', 'live.iip': 'औद्योगिक उत्पादन वृद्धि', 'live.trend': 'पिछले {n} महीने',
@@ -978,7 +1186,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const PRESETS = [
   { id: 'current', name: { en: 'Current law', hi: 'वर्तमान कानून' }, make: () => clone(CURRENT_LAW) },
   { id: 'fy25', name: { en: '2024-25 slabs', hi: '2024-25 के स्लैब' }, make: () => { const p = clone(CURRENT_LAW); p.tax.rebateLimit = 7 * L; p.tax.slabs = [{ upto: 3 * L, rate: 0 }, { upto: 7 * L, rate: 5 }, { upto: 10 * L, rate: 10 }, { upto: 12 * L, rate: 15 }, { upto: 15 * L, rate: 20 }, { upto: null, rate: 30 }]; return p; } },
-  { id: 'oldgst', name: { en: 'GST before Sept 2025', hi: 'सितंबर 2025 से पहले का जीएसटी' }, make: () => { const p = clone(CURRENT_LAW); Object.assign(p.gst, { packaged: 12, durables: 28, sin: 28 }); return p; } },
+  { id: 'oldgst', name: { en: 'GST before Sept 2025', hi: 'सितंबर 2025 से पहले का जीएसटी' }, make: () => { const p = clone(CURRENT_LAW); Object.assign(p.gst, { packaged: 12, durables: 28 }); p.gstItems = clone(MODEL.PRE_GST2); return p; } },
   { id: 'single', name: { en: 'Single 12% GST', hi: 'एकल 12% जीएसटी' }, make: () => { const p = clone(CURRENT_LAW); Object.assign(p.gst, { packaged: 12, clothing: 12, durables: 12, services: 12, sin: 12 }); return p; } },
   { id: 'ubi', name: { en: '₹500 for the poorest half', hi: 'सबसे गरीब आधे को ₹500' }, make: () => { const p = clone(CURRENT_LAW); p.transfer = { amount: 500, coverage: '5' }; return p; } },
   { id: 'rich', name: { en: '40% above ₹50 lakh', hi: '₹50 लाख से ऊपर 40%' }, make: () => { const p = clone(CURRENT_LAW); p.tax.slabs.splice(6, 1, { upto: 50 * L, rate: 30 }, { upto: null, rate: 40 }); return p; } },
@@ -989,15 +1197,27 @@ const PRESETS = [
 ];
 const GST_OPTIONS = [0, 3, 5, 12, 18, 28, 40];
 const COVS = ['none', '3', '5', '6', '8', '10'];
-const ALT_OPTS = [
-  { seed: 101, topAlpha: 1.55 },
-  { seed: 202, topAlpha: 1.45 },
-  { seed: 303, saveShift: 0.03 },
-  { seed: 404, saveShift: -0.03 }
-];
+// Uncertainty ensemble: 16 alternative populations. Each has its own random draw and a point from a
+// Halton sequence (an even, deterministic spread) over the ranges below, so the KPI ranges reflect both
+// sampling noise and doubt about the uncertain population assumptions.
+const ENSEMBLE_SIZE = 16;
+const ENSEMBLE_RANGES = {
+  topAlpha: [1.58, 1.67],   // Pareto shape of the top-income tail (calibrated value 1.625)
+  topShare: [0.03, 0.05],   // share of households in the top-income tail (calibrated value 4%)
+  saveShift: [0.02, 0.08],  // shift in the saving rate (calibrated value 0.05; changes income for given spending)
+  jitter: [0.08, 0.16]      // spread of MPCE inside each fractile class
+};
+function halton(i, base) { let f = 1, r = 0; while (i > 0) { f /= base; r += f * (i % base); i = Math.floor(i / base); } return r; }
+const ALT_OPTS = Array.from({ length: ENSEMBLE_SIZE }, (_, i) => {
+  const o = { seed: 101 + 101 * i };
+  Object.entries(ENSEMBLE_RANGES).forEach(([k, [lo, hi]], j) => { o[k] = lo + (hi - lo) * halton(i + 1, [2, 3, 5, 7, 11][j]); });
+  return o;
+});
 
 const POP = MODEL.buildPopulation(6000, 20261127);
-const ALT_POPS = ALT_OPTS.map(o => MODEL.buildPopulation(6000, o.seed, o));
+// Built when first needed (in computeRanges), so the page starts quickly.
+const ALT_POPS = [];
+const altPop = i => ALT_POPS[i] || (ALT_POPS[i] = MODEL.buildPopulation(6000, ALT_OPTS[i].seed, ALT_OPTS[i]));
 let params = clone(CURRENT_LAW);
 let assume = clone(DEFAULT_ASSUME);
 let activePreset = 'current';
@@ -1019,7 +1239,7 @@ const crore = v => {
   return a >= 1e5 ? '₹' + fmtIN(a / 1e5, 2) + ' lakh crore' : '₹' + fmtIN(a, 0) + ' crore';
 };
 const signedCrore = v => Math.abs(v) < 1 ? '₹0' : (v > 0 ? '+' : '−') + crore(v);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const presetName = p => p.name[lang] || p.name.en;
 const lakh = v => fmtIN(v / L, 2).replace(/\.00$/, '');
 
@@ -1201,26 +1421,78 @@ function renderValidation() {
     const og = MODEL.run(POP, PRESETS[2].make(), CURRENT_LAW, CURRENT_LAW.gst, assume);
     const sc = MODEL.surveyCheck(POP);
     const pop = POP;
-    const costOf = fn => { let s = 0; for (const h of pop.hh) s += fn(h); return s * pop.weight / 1e7; };
+    const costOf = fn => { let s = 0; for (const h of pop.hh) s += fn(h) * h.w; return s * pop.weight / 1e7; };
     const pds = costOf(h => (h.decile <= 6 ? 5 * 30 * 12 * h.size : 0));
     const mgn = costOf(h => (h.mgnOffer && h.decile <= 5 ? 285 * 50 : 0));
     const kis = costOf(h => (h.farmer ? 6000 : 0));
-    valCache = { key: JSON.stringify(assume), rows: [
-      ['Personal income tax, ₹ lakh crore a year', fmtIN(cl.revenue.base.it / 1e5, 2), '14.38', 'Budget 2025-26 estimate for taxes on income other than corporation tax. It also covers firms, HUFs and others, so the model should be somewhat lower.'],
-      ['GST on household spending, ₹ lakh crore a year', fmtIN(cl.revenue.base.gst / 1e5, 2), '22.08 (gross, all GST)', 'Gross GST collections in 2024-25. That total includes GST paid by businesses and government, so household GST should be well below it.'],
-      ['Revenue given up by the Budget 2025 slab change, ₹ crore', fmtIN(-fy.revenue.net), 'about 1,00,000', 'Finance Minister, Budget speech, February 2025.'],
-      ['Revenue effect of the September 2025 GST rate cuts, ₹ crore', fmtIN(-og.revenue.net), 'about 48,000', 'Government estimate of the net effect. The model maps rates onto broad categories, so it overstates this change.'],
-      ['Free grain (PDS), ₹ crore a year', fmtIN(pds), 'about 2,03,000', 'Food subsidy, Budget 2025-26 estimate; the real figure includes storage and transport costs.'],
-      ['Rural jobs guarantee, ₹ crore a year', fmtIN(mgn), 'about 86,000', 'MGNREGA, Budget 2025-26 estimate, before it was replaced by VB-G RAM G on 1 July 2026; the real figure includes materials and administration.'],
-      ['PM-KISAN, ₹ crore a year', fmtIN(kis), 'about 63,500', 'Budget 2025-26 estimate.'],
-      ['Average MPCE, rural / urban, ₹ a month', fmtIN(sc.rural.mpce) + ' / ' + fmtIN(sc.urban.mpce), '4,122 / 6,996', 'HCES 2023-24 (MoSPI), without imputed free items. Model value before the top-income correction.'],
-      ['Consumption Gini, rural / urban', sc.rural.gini.toFixed(3) + ' / ' + sc.urban.gini.toFixed(3), '0.237 / 0.284', 'HCES 2023-24 (MoSPI). Model value before the top-income correction.'],
-      ['Filers choosing the old tax regime', fmtIN(cl.oldShare * 100, 1) + '%', 'under 3–5%', 'CBDT, returns for assessment year 2026-27 (after Budget 2025): under 3% of ITR-1 and under 5% of ITR-2 filers.'],
-      ['Households paying any income tax', fmtIN(cl.payerShare * 100, 1) + '%', 'not published per household', 'Not published per household. Since Budget 2025 made income up to ₹12 lakh tax-free, only a small minority of households owe income tax.']
-    ] };
+    valCache = { key: JSON.stringify(assume), rows: validationRows(cl, fy, og, sc, pds, mgn, kis, incomeChecks(pop)) };
   }
-  $('val-table').innerHTML = '<thead><tr>' + ['val.th.m', 'val.th.model', 'val.th.pub', 'val.th.note'].map(k => `<th>${esc(t(k))}</th>`).join('') + '</tr></thead><tbody>' +
-    valCache.rows.map(r => `<tr><td style="white-space:normal;min-width:200px">${esc(r[0])}</td><td>${r[1]}</td><td>${esc(r[2])}</td><td class="wrap">${esc(r[3])}</td></tr>`).join('') + '</tbody>';
+  $('val-table').innerHTML = '<thead><tr>' + ['val.th.m', 'val.th.model', 'val.th.pub', 'val.th.gap', 'val.th.kind', 'val.th.note'].map(k => `<th>${esc(t(k))}</th>`).join('') + '</tr></thead><tbody>' +
+    valCache.rows.map(r => `<tr><td style="white-space:normal;min-width:200px">${esc(r.m)}</td><td>${r.model}</td><td>${esc(r.pub)}</td><td>${esc(r.gap)}</td><td class="wrap">${esc(VAL_KIND[r.kind])}</td><td class="wrap">${esc(r.note)}</td></tr>`).join('') + '</tbody>';
+}
+// Type of each check, so the table does not present calibration targets as independent tests.
+const VAL_KIND = {
+  calib: 'Calibration target: the model was tuned to this, so it is not an independent test',
+  input: 'Input check: the population is built from these tables, so a match is expected',
+  upper: 'Upper bound: the published figure covers more than the model, so the model should be lower',
+  partcal: 'Partly calibrated: coverage was set from beneficiary counts; spending per person is independent',
+  indep: 'Independent check',
+  none: 'No published figure'
+};
+// Counts of earners by income, taxpayers under the 2024-25 rules, and the top 1% income share, for checks
+// against income-tax statistics and published top-income estimates.
+function incomeChecks(pop) {
+  const fyP = PRESETS.find(p => p.id === 'fy25').make();
+  let over1 = 0, over5 = 0, payers = 0;
+  for (const h of pop.hh) h.split.forEach((f, i) => {
+    const g = h.income * f, w = h.w * pop.weight;
+    if (g > 1e7) over1 += w;
+    if (g > 5e7) over5 += w;
+    if (MODEL.earnerTax(g, h.ded[i], fyP).tax > 0) payers += w;
+  });
+  const pp = pop.hh.map(h => ({ y: h.income / h.size, w: h.size * h.w, inc: h.income * h.w })).sort((a, b) => a.y - b.y);
+  const totW = pp.reduce((a, x) => a + x.w, 0), totY = pp.reduce((a, x) => a + x.inc, 0);
+  let cw = 0, top = 0;
+  for (const x of pp) { cw += x.w; if (cw > totW * 0.99) top += x.inc; }
+  return { over1, over5, payers, top1: top / totY * 100 };
+}
+// Gap = (model − published) / published, shown only where the two measure the same thing.
+function validationRows(cl, fy, og, sc, pds, mgn, kis, ic) {
+  const gap = (m, p) => (m - p) / p * 100;
+  const g = (m, p) => signed(gap(m, p), 0) + '%';
+  const it = cl.revenue.base.it / 1e5, gst = cl.revenue.base.gst / 1e5, slab = -fy.revenue.net, gcut = -og.revenue.net, old = cl.oldShare * 100;
+  return [
+    { m: 'Personal income tax, ₹ lakh crore a year', model: fmtIN(it, 2), pub: '14.38', num: it, ref: 14.38, gap: g(it, 14.38) + ' (model share ' + fmtIN(it / 14.38 * 100, 0) + '%)', kind: 'calib',
+      note: 'Budget 2025-26 estimate for taxes on income other than corporation tax. It also covers firms, HUFs and others, so it is also an upper bound. The top-income correction was tuned so that individuals pay about ₹11 lakh crore: non-corporate tax was ₹12.41 lakh crore in 2025-26 (provisional) and includes firms, HUFs and others, assumed to pay about 11%.' },
+    { m: 'GST on household spending, ₹ lakh crore a year', model: fmtIN(gst, 2), pub: '22.08 (gross, all GST)', num: gst, ref: 22.08, gap: 'model share ' + fmtIN(gst / 22.08 * 100, 0) + '%', kind: 'upper',
+      note: 'Gross GST collections in 2024-25. That total includes GST paid by businesses and government, so household GST should be well below it.' },
+    { m: 'Revenue given up by the Budget 2025 slab change, ₹ crore', model: fmtIN(slab), pub: 'about 1,00,000', num: slab, ref: 1e5, gap: g(slab, 1e5), kind: 'calib',
+      note: 'Finance Minister, Budget speech, February 2025. The share of households in the top-income tail was chosen so this cost is about ₹1 lakh crore.' },
+    { m: 'Revenue lost from the September 2025 GST rate changes, ₹ crore', model: fmtIN(gcut), pub: 'about 93,300 (gross)', num: gcut, ref: 93300, gap: g(gcut, 93300), kind: 'calib',
+      note: 'Finance Minister, Lok Sabha written reply, 15 Dec 2025: rate cuts lose about ₹93,300 crore and the new 40% slab adds about ₹45,570 crore, net about ₹47,700 crore (2023-24 consumption, whole value chain, indicative). The 40% gain mostly turns the old compensation cess into GST, which barely changes what households pay, so the gross loss is the figure used. The model taxes each item at its own rate and assumes 54.7% of survey spending effectively bears GST (informal and composition-scheme sellers, retail margins); that share is calibrated to this figure. At full coverage the model would give 1.78 times it.' },
+    { m: 'Free grain (PDS), ₹ crore a year', model: fmtIN(pds), pub: 'about 2,03,000', num: pds, ref: 203000, gap: 'model share ' + fmtIN(pds / 203000 * 100, 0) + '%', kind: 'upper',
+      note: 'Food subsidy, Budget 2025-26 estimate. The real figure includes storage and transport costs, which the model leaves out.' },
+    { m: 'Rural jobs guarantee, ₹ crore a year', model: fmtIN(mgn), pub: 'about 86,000', num: mgn, ref: 86000, gap: 'model share ' + fmtIN(mgn / 86000 * 100, 0) + '%', kind: 'partcal',
+      note: 'MGNREGA, Budget 2025-26 estimate, before it was replaced by VB-G RAM G on 1 July 2026. The real figure includes materials and administration, so it is also an upper bound.' },
+    { m: 'PM-KISAN, ₹ crore a year', model: fmtIN(kis), pub: 'about 63,500', num: kis, ref: 63500, gap: g(kis, 63500), kind: 'partcal',
+      note: 'Budget 2025-26 estimate.' },
+    { m: 'Average MPCE, rural / urban, ₹ a month', model: fmtIN(sc.rural.mpce) + ' / ' + fmtIN(sc.urban.mpce), pub: '4,122 / 6,996', gap: g(sc.rural.mpce, 4122) + ' / ' + g(sc.urban.mpce, 6996), kind: 'input',
+      note: 'HCES 2023-24 (MoSPI), without imputed free items. Model value before the top-income correction.' },
+    { m: 'Consumption Gini, rural / urban', model: sc.rural.gini.toFixed(3) + ' / ' + sc.urban.gini.toFixed(3), pub: '0.237 / 0.284', gap: g(sc.rural.gini, 0.237) + ' / ' + g(sc.urban.gini, 0.284), kind: 'input',
+      note: 'HCES 2023-24 (MoSPI). Model value before the top-income correction. The population is drawn from the fractile means, so only the spread within classes is tested here.' },
+    { m: 'Filers choosing the old tax regime', model: fmtIN(old, 1) + '%', pub: 'under 3–5%', num: old, gap: old <= 5 ? 'within range' : 'above range', kind: 'indep',
+      note: 'CBDT, returns for assessment year 2026-27 (after Budget 2025): under 3% of ITR-1 and under 5% of ITR-2 filers.' },
+    { m: 'Individuals with income above ₹1 crore, lakh', model: fmtIN(ic.over1 / 1e5, 2), pub: '3.24', num: ic.over1 / 1e5, ref: 3.24, gap: g(ic.over1 / 1e5, 3.24), kind: 'indep',
+      note: 'Income-tax returns declaring above ₹1 crore, 2024-25: 3,24,067 (Income Tax Department data as reported in the press; not yet checked against the official statistics). The model has too many very high earners: its incomes come from survey spending and a Pareto tail.' },
+    { m: 'Individuals with income above ₹5 crore, thousand', model: fmtIN(ic.over5 / 1e3, 1), pub: '27.0', num: ic.over5 / 1e3, ref: 26.981, gap: g(ic.over5 / 1e3, 26.981), kind: 'indep',
+      note: 'Same source: 16,797 between ₹5 and 10 crore and 10,184 above ₹10 crore, 2024-25.' },
+    { m: 'Earners paying income tax under the 2024-25 rules, crore', model: fmtIN(ic.payers / 1e7, 2), pub: 'about 2.82', num: ic.payers / 1e7, ref: 2.82, gap: g(ic.payers / 1e7, 2.82), kind: 'indep',
+      note: 'Returns with tax payable, 2024-25 up to 31 December 2024: 8.40 crore returns, of which 5.58 crore had zero tax (Lok Sabha reply, February 2025, as reported). Covers firms, HUFs and others as well as individuals, and part of the year. The model has too few middle-income taxpayers, because incomes inferred from survey spending are too low in the middle.' },
+    { m: 'Top 1% share of pre-tax income, %', model: fmtIN(ic.top1, 1), pub: '22.6', num: ic.top1, ref: 22.6, gap: g(ic.top1, 22.6), kind: 'indep',
+      note: 'Bharti, Chancel, Piketty & Somanchi (2024), WIL Working Paper 2024/09, Table 2, 2022-23. Their income concept (national income, adults) differs from the model\'s (household income per person), so treat as indicative.' },
+    { m: 'Households paying any income tax', model: fmtIN(cl.payerShare * 100, 1) + '%', pub: 'not published per household', gap: '–', kind: 'none',
+      note: 'Not published per household. Since Budget 2025 made income up to ₹12 lakh tax-free, only a small minority of households owe income tax.' }
+  ];
 }
 
 // ---------- Economy-wide panel ----------
@@ -1278,14 +1550,22 @@ function renderLive() {
 fetch('data/live.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { live = j; renderLive(); }).catch(() => { /* live data is optional */ });
 
 // ---------- Main recompute ----------
-let rangeTimer = null;
+// The 16 alternative runs take about half a second, so they run one at a time between frames and a newer
+// recompute cancels an unfinished batch.
+let rangeTimer = null, rangeJob = 0;
 function computeRanges() {
-  const b = cmpParams();
-  const res = [last].concat(ALT_POPS.map(pop => MODEL.run(pop, b, params, CURRENT_LAW.gst, assume)));
-  const mm = f => [Math.min(...res.map(f)), Math.max(...res.map(f))];
-  ranges = { net: mm(x => x.revenue.net), gini: mm(x => x.gini.next), pov: mm(x => x.poverty.next) };
-  renderKPIs(last);
-  if (view === 'report') renderReport();
+  const job = ++rangeJob, b = cmpParams(), p = clone(params), a = clone(assume), base = last, res = [base];
+  let i = 0;
+  const step = () => {
+    if (job !== rangeJob) return;
+    res.push(MODEL.run(altPop(i++), b, p, CURRENT_LAW.gst, a));
+    if (i < ALT_OPTS.length) { rangeTimer = setTimeout(step, 0); return; }
+    const mm = f => [Math.min(...res.map(f)), Math.max(...res.map(f))];
+    ranges = { net: mm(x => x.revenue.net), gini: mm(x => x.gini.next), pov: mm(x => x.poverty.next) };
+    renderKPIs(last);
+    if (view === 'report') renderReport();
+  };
+  step();
 }
 function recompute() {
   last = MODEL.run(POP, cmpParams(), params, CURRENT_LAW.gst, assume);
@@ -1303,23 +1583,27 @@ function recompute() {
 }
 
 // ---------- Sharing: scenario <-> code (letters, digits, hyphens) ----------
+// Model version. Raise MODEL_VERSION_NUM whenever a change moves results for the same settings, and record
+// it in CHANGELOG.md. Share codes (b4) carry it, so a link made with an older model shows a notice.
+const MODEL_VERSION = '0.6', MODEL_VERSION_NUM = 6;
 function encodeScenario(p, a) {
   a = a || assume;
   const n = p.tax.slabs.length;
-  const tk = ['b3', Math.round(p.tax.stdDeduction), Math.round(p.tax.rebateLimit), n];
+  const tk = ['b4', Math.round(p.tax.stdDeduction), Math.round(p.tax.rebateLimit), n];
   p.tax.slabs.forEach((s, i) => { if (i < n - 1) tk.push(Math.round(s.upto)); tk.push(Math.round(s.rate * 10)); });
   MODEL.CATS.forEach(c => tk.push(Math.round(p.gst[c.id] * 10)));
   tk.push(Math.round(p.transfer.amount), p.transfer.coverage === 'none' ? 'n' : p.transfer.coverage);
   tk.push(p.tax.surcharge ? 1 : 0, Math.round((p.fuel + 100) * 10), Math.round(p.pds.kg * 10), p.pds.coverage === 'none' ? 'n' : p.pds.coverage,
     Math.round(p.mgnrega.wage), Math.round(p.mgnrega.days), Math.round(p.kisan), Math.round(a.pass), a.elastic ? 1 : 0);
   tk.push(p.old.allowed ? 1 : 0, Math.round(p.old.cap80C), ({ slack: 's', normal: 'm', hot: 'h' })[a.econ || 'normal']);
+  tk.push(MODEL_VERSION_NUM);
   return tk.join('-');
 }
 function decodeScenario(code) {
   if (!code) return null;
   const tk = String(code).trim().replace(/^#/, '').split('-');
   const ver = tk[0];
-  if (!['b1', 'b2', 'b3'].includes(ver)) return null;
+  if (!['b1', 'b2', 'b3', 'b4'].includes(ver)) return null;
   const num = x => { if (!/^\d{1,10}$/.test(x || '')) throw new Error('bad'); return Number(x); };
   const cov = x => { const c = x === 'n' ? 'none' : x; if (!COVS.includes(c)) throw new Error('bad'); return c; };
   try {
@@ -1349,15 +1633,20 @@ function decodeScenario(code) {
       p.tax.surcharge = sur === 1; p.fuel = fuel; p.pds = { kg, coverage: pcov }; p.mgnrega = { wage, days }; p.kisan = kisan;
       a = { pass, elastic: el === 1, econ: 'normal' };
     }
-    if (ver === 'b3') {
+    if (ver === 'b3' || ver === 'b4') {
       const oa = num(tk[i++]), cap = num(tk[i++]), ec = ({ s: 'slack', m: 'normal', h: 'hot' })[tk[i++]];
       if (oa > 1 || cap > 1e6 || !ec) return null;
       p.old = { allowed: oa === 1, cap80C: cap }; a.econ = ec;
     } else {
       p.old.allowed = false; // b1/b2 links were made before the old regime was modelled; keep their meaning
     }
+    // b1–b3 codes were made with model version 0.5 or earlier.
+    const modelVersion = ver === 'b4' ? num(tk[i++]) : 5;
+    if (modelVersion > 999) return null;
     if (i !== tk.length) return null;
-    return { params: p, assume: a };
+    // A code that matches a preset loads the preset itself, which can hold detail the code does not carry.
+    const pre = PRESETS.find(x => encodeScenario(x.make(), a) === encodeScenario(p, a));
+    return { params: pre ? pre.make() : p, assume: a, modelVersion };
   } catch (e) { return null; }
 }
 function matchPreset(p) {
@@ -1379,8 +1668,16 @@ function loadScenario(s) {
 }
 window.addEventListener('hashchange', () => {
   const s = decodeScenario(readHash());
-  if (s && encodeScenario(s.params, s.assume) !== encodeScenario(params)) loadScenario(s);
+  if (s && encodeScenario(s.params, s.assume) !== encodeScenario(params)) { loadScenario(s); noteOldModel(s); }
 });
+// A link made with an older model still loads, but its numbers may differ from what the sender saw.
+function noteOldModel(s) {
+  if (!s || s.modelVersion >= MODEL_VERSION_NUM) return;
+  const v = '0.' + s.modelVersion;
+  $('share-status').textContent = lang === 'hi'
+    ? `यह लिंक मॉडल के पुराने संस्करण (${v}) से बना था। मॉडल अब ${MODEL_VERSION} है, इसलिए संख्याएँ भेजने वाले को दिखी संख्याओं से अलग हो सकती हैं। बदलाव CHANGELOG.md में दर्ज हैं।`
+    : `This link was made with an earlier model version (${v}). The model is now version ${MODEL_VERSION}, so the numbers may differ from what the sender saw. Changes are listed in CHANGELOG.md.`;
+}
 async function copyWith(text, statusId, boxId, label) {
   const box = $(boxId);
   try {
@@ -1437,7 +1734,7 @@ function reportHtml() {
     kp('Below poverty line', fmtIN(r.poverty.next * 100, 1) + '%', 'Was ' + fmtIN(r.poverty.base * 100, 1) + '%') + '</div>' +
     `<h3>Change in disposable income by income group</h3>${decileSvg(r)}` +
     `<h3>Results by decile</h3><div class="tablewrap"><table>${decTableHtml(r)}</table></div>` +
-    `<h3>Method</h3><p class="method">6,000 model households calibrated to HCES 2023-24 published tables (MoSPI), scaled to 142 crore people, with a top-income correction. ${esc(assumeText())} Ranges come from four alternative model populations. These are illustrative estimates, not official figures.</p>`;
+    `<h3>Method</h3><p class="method">6,000 model households calibrated to HCES 2023-24 published tables (MoSPI), scaled to 142 crore people, with a top-income correction. ${esc(assumeText())} Ranges come from 16 alternative model populations. These are illustrative estimates, not official figures.</p>`;
   return html;
 }
 function reportText() { return inEnglish(reportTextEn); }
@@ -1546,7 +1843,7 @@ function renderItemResults() {
   });
 }
 function renderMe() {
-  const r = MODEL.personal(POP, { size: me.size, earners: [me.earners[0] || 0, me.earners[1] || 0], spend: me.spend, mgn: me.mgn, farmer: me.farmer, ded: { c80: me.ded80c || 0, d80: 0, nps: 0, hl: 0, tta: 0, hra: me.dedOther || 0 } }, cmpParams(), params, CURRENT_LAW.gst, assume);
+  const r = MODEL.personal(POP, { urban: me.area === 'urban', size: me.size, earners: [me.earners[0] || 0, me.earners[1] || 0], spend: me.spend, mgn: me.mgn, farmer: me.farmer, ded: { c80: me.ded80c || 0, d80: 0, nps: 0, hl: 0, tta: 0, hra: me.dedOther || 0 } }, cmpParams(), params, CURRENT_LAW.gst, assume);
   const b = r.base, n = r.next, delta = n.disp - b.disp;
   const pct = b.disp > 0 ? delta / b.disp * 100 : 0;
   const top = (1 - r.percentile) * 100, c = cmpCap();
@@ -1773,7 +2070,13 @@ $('add-slab').addEventListener('click', () => {
   lastS.rate = Math.min(60, lastS.rate + 5);
   markCustom(); renderControls(); recompute();
 });
-$('gst').addEventListener('change', e => { const c = e.target.dataset.cat; if (!c) return; params.gst[c] = Number(e.target.value); changed(); });
+$('gst').addEventListener('change', e => {
+  const c = e.target.dataset.cat; if (!c) return;
+  params.gst[c] = Number(e.target.value);
+  // Item-level rates (from a preset) in this category give way to the control.
+  if (params.gstItems) for (const it of MODEL.GST_ITEMS[c]) delete params.gstItems[it.id];
+  changed();
+});
 $('fuel').addEventListener('input', e => { params.fuel = numIn(e.target, -50, 100); changed(); });
 $('tr-amt').addEventListener('input', e => {
   params.transfer.amount = Number(e.target.value);
@@ -1803,12 +2106,14 @@ $('pin').addEventListener('click', () => {
 $('copy-code').addEventListener('click', () => copyWith(encodeScenario(params), 'share-status', 'share-code', lang === 'hi' ? 'कोड' : 'Scenario code'));
 $('load-btn').addEventListener('click', () => {
   const s = decodeScenario($('load-code').value);
-  if (!s) { $('share-status').textContent = lang === 'hi' ? 'यह कोड मान्य नहीं है। कोड b3- से शुरू होते हैं और "कोड कॉपी करें" बटन से मिलते हैं।' : 'That code is not valid. Codes start with b3- (older b1-, b2- also work) and come from the Copy code button.'; return; }
-  loadScenario(s); $('share-status').textContent = lang === 'hi' ? 'परिदृश्य लोड हो गया।' : 'Scenario loaded.';
+  if (!s) { $('share-status').textContent = lang === 'hi' ? 'यह कोड मान्य नहीं है। कोड b4- से शुरू होते हैं (पुराने b1-, b2-, b3- भी चलते हैं) और "कोड कॉपी करें" बटन से मिलते हैं।' : 'That code is not valid. Codes start with b4- (older b1-, b2-, b3- also work) and come from the Copy code button.'; return; }
+  loadScenario(s); $('share-status').textContent = lang === 'hi' ? 'परिदृश्य लोड हो गया।' : 'Scenario loaded.'; noteOldModel(s);
 });
 $('copy-report').addEventListener('click', () => copyWith(reportText(), 'report-status', 'report-box', lang === 'hi' ? 'रिपोर्ट' : 'Report'));
 $('copy-csv').addEventListener('click', () => copyWith(csv(), 'copy-status', 'export-box', t('table.title')));
-$('copy-json').addEventListener('click', () => copyWith(JSON.stringify({ params, assume }, null, 2), 'copy-status', 'export-box', 'Scenario'));
+$('copy-json').addEventListener('click', () => copyWith(JSON.stringify({ modelVersion: MODEL_VERSION, params, assume, comparedWith: cmpId,
+  results: last ? { revenue: last.revenue, gini: last.gini, poverty: last.poverty, progress: last.progress, deciles: last.deciles,
+    burdenByIncome: last.burdenByIncome, burdenByCons: last.burdenByCons, ranges } : null }, null, 2), 'copy-status', 'export-box', 'Scenario'));
 const smooth = () => (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
 $('jump-controls').addEventListener('click', () => $('controls').scrollIntoView({ behavior: smooth() }));
 $('jump-results').addEventListener('click', () => document.querySelector('.viewbar').scrollIntoView({ behavior: smooth() }));
@@ -1846,5 +2151,7 @@ if (fromLink) { params = fromLink.params; assume = fromLink.assume; activePreset
 else { params = PRESETS.find(p => p.id === 'ubi').make(); activePreset = 'ubi'; }
 $('m-top').textContent = (MODEL.DEFAULT_OPT.topShare * 100) + '%';
 $('m-alpha').textContent = MODEL.DEFAULT_OPT.topAlpha;
+$('m-version').textContent = MODEL_VERSION;
 applyStatic(); renderPresets(); renderControls(); applyMode(); renderMeInputs(); applyView(); recompute();
+noteOldModel(fromLink);
 </script>
