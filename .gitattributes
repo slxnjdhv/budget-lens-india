@@ -1,1 +1,4 @@
 *.woff2 binary
+# The page CSP lists a SHA-256 hash of the inline script, so its bytes (line endings included)
+# must not change on checkout.
+*.html text eol=lf
