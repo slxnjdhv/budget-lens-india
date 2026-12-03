@@ -2,6 +2,22 @@
 
 Changes that move the simulator's results for the same settings. Share codes record the model version they were made with (from version 0.6). A link made with an older version still opens, with a notice that its numbers may differ.
 
+## 0.7 (1 December 2026)
+
+Income tax changes slightly for every scenario. Other results change only when you choose the new options.
+
+- **Standard deduction for salaried earners only.** Each earner is salaried with the PLFS 2023-24 share of regular wage/salaried workers (47.5% urban, 12.7% rural); others get no standard deduction. Income tax under current law is ₹11.1 lakh crore (0.6: 11.0) and the Budget 2025 slab change costs about ₹1.08 lakh crore (0.6: 0.99). Under current law: Gini 0.435, poverty 1.8% (₹2,000 line).
+- **Rural challenge.** The suggested solution no longer met its target (decile 3 gained +1.42%, target +1.5%). It now sets 100 days of work at ₹320 a day with PM-KISAN at zero (at least +1.79% on every population).
+- **Wider uncertainty.** Each of the 16 alternative runs also takes its own pass-through (half to all of your setting) and, in about half the runs, price responses. The decile chart shows the range as whiskers.
+- **New options (off by default, so default results are unchanged):**
+  - Poverty line: illustrative ₹2,000 (default), half the median, or World Bank $3.00 or $4.20 a day (₹2,057 and ₹2,880 a month at survey-year prices). Under current law: 2.1% and 10.4%.
+  - Taxes no control changes: corporation tax, taxes on petroleum products, state excise and electricity duty, ₹20.97 lakh crore in total. With them, the Gini of disposable income under current law is 0.416.
+- **Sellers' share.** The Budget card shows how much of a GST or fuel-tax change is borne or kept by sellers when pass-through is below 100%.
+- **My household.** Senior-citizen basic exemptions (old regime), capital gains (Sections 111A, 112A and 112), the old regime for earner 2, and a salaried or not choice for each earner. Capital gains and age are not in the country view.
+- **Share codes (b5)** record the poverty line, the other-taxes option and the comparison scenario.
+
+Sources: `data/coverage_sources.md`.
+
 ## 0.6 (30 November 2026)
 
 Results change for every scenario. The main reasons are below.

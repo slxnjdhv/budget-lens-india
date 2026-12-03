@@ -15,6 +15,7 @@ Assumptions the prototype adds on top, all listed in the app's Economist view:
 - a saving rate that rises with spending (overall about 33%; about 52% for the top 10% and 66% for the top 1%, close to survey estimates)
 - a top-income correction: the top 4% follows a Pareto tail with α = 1.625, drawn at evenly spaced quantiles and oversampled 10 times. α is calibrated so individuals pay about ₹11 lakh crore of income tax; the 4% share so the Budget 2025 slab change costs about ₹1 lakh crore. (Before 30 Nov 2026 the correction was random Pareto multipliers, α = 1.5, on the top 3%, and results depended strongly on the random seed.)
 - GST item splits and a GST coverage factor: see `gst_items.md`
+- salaried shares (standard deduction), World Bank poverty lines in rupees, and the taxes no control changes: see `coverage_sources.md`
 
 ## Next step: household-level microdata (needs you)
 

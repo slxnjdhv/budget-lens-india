@@ -20,6 +20,7 @@ data/processed/
 .DS_Store
 Thumbs.db
 __pycache__/
+.pytest_cache/
 
 # Local assistant settings
 .claude/

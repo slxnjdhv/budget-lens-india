@@ -6,3 +6,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # The test tools pinned in tests/requirements.txt.
+  - package-ecosystem: pip
+    directory: /tests
+    schedule:
+      interval: monthly

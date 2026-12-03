@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Budget Lens India</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Df8eYc0Ll2sw8+i0aD25gi7ZnbB6J+bYuu9fV+owQcI='; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2GUOOF0Go9HvwFGOW8E3LfBPj2JayfuNFo3u+RvUJn8='; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: control ledger on the left, results on the right; results first on phones. */
@@ -162,6 +162,15 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
 @media (max-width: 700px) { .me-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: no-preference) { .bar { transition: height .25s ease, y .25s ease; } }
+/* Printing (or saving as PDF) shows only the results: the report in the Report view, the charts and tables otherwise. */
+@media print {
+  :root { --bg: #fff; --panel: #fff; --ink: #000; --muted: #333; --line: #bbb; --soft: #fff; }
+  body { background: #fff; padding: 0; }
+  header.top .toprow, .notice, .viewbar, .controls, .row-actions, .narrow-only, #tip, textarea { display: none !important; }
+  .main { display: block; }
+  .panel { border: 0; padding: 0; break-inside: avoid; }
+  .report .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 </style>
 
 <div class="wrap">
@@ -191,6 +200,7 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
   </header>
 
   <div class="notice" data-i18n-html="app.notice"></div>
+  <div class="notice" id="link-note" role="status" hidden></div>
 
   <div class="viewbar">
     <div class="seg" role="group" aria-label="Views" data-i18n-aria="aria.views">
@@ -242,8 +252,10 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
       <details id="d-assume">
         <summary><h2 data-i18n="sec.assume"></h2></summary>
         <div class="field"><label for="pass"><span data-i18n-html="f.pass"></span><small data-i18n="f.pass.s"></small></label><input type="number" id="pass" min="0" max="100" step="10"></div>
-        <div class="field"><label for="elastic"><span data-i18n-html="f.elastic"></span><small data-i18n="f.elastic.s"></small></label><input type="checkbox" id="elastic"></div>
-        <div class="field"><label for="econ"><span data-i18n-html="f.econ"></span><small data-i18n="f.econ.s"></small></label><select id="econ"></select></div>
+        <div class="field"><label for="elastic"><span data-i18n-html="f.elastic"></span><small data-i18n-html="f.elastic.s"></small></label><input type="checkbox" id="elastic"></div>
+        <div class="field"><label for="econ"><span data-i18n-html="f.econ"></span><small data-i18n-html="f.econ.s"></small></label><select id="econ"></select></div>
+        <div class="field stack"><label for="pov"><span data-i18n-html="f.pov"></span><small data-i18n="f.pov.s"></small></label><select id="pov"></select></div>
+        <div class="field"><label for="other"><span data-i18n-html="f.other"></span><small data-i18n="f.other.s"></small></label><input type="checkbox" id="other"></div>
       </details>
       <details id="d-cmp">
         <summary><h2 data-i18n="sec.cmp"></h2></summary>
@@ -306,7 +318,9 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
       <section class="panel" data-for="economist">
         <h2 data-i18n="exp.title"></h2>
         <div class="row-actions">
-          <button type="button" class="btn" id="copy-csv" data-i18n="btn.csv"></button>
+          <button type="button" class="btn" id="dl-csv" data-i18n="btn.dlCsv"></button>
+          <button type="button" class="btn ghost" id="dl-json" data-i18n="btn.dlJson"></button>
+          <button type="button" class="btn ghost" id="copy-csv" data-i18n="btn.csv"></button>
           <button type="button" class="btn ghost" id="copy-json" data-i18n="btn.json"></button>
           <span id="copy-status" class="method" role="status"></span>
         </div>
@@ -315,15 +329,16 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
           <li>Population: 6,000 households (64% of people rural; average size 4.4 rural, 3.9 urban, assumed). Monthly per-person spending (MPCE) is drawn from the 12 fractile-class averages in HCES 2023-24 (MoSPI press note, December 2024), separately for rural and urban. The top 5% follows a Pareto tail (α = 3). Because surveys miss the richest households, the top <span id="m-top"></span> is then replaced by a Pareto tail (α = <span id="m-alpha"></span>) starting at the spending of the first household in it, so that income-tax revenue is close to official collections. The tail is drawn at evenly spaced quantiles (the same for every random seed) and oversampled 10 times, each tail household carrying a tenth of the weight, so a few large households cannot swing the results. Weights scale the sample to 142 crore people.</li>
           <li>Income: spending divided by (1 − saving rate); the saving rate rises with MPCE (0.10 + 0.15 × ln(MPCE/3,000), between 0% and 80%), giving an overall saving rate of about 33%, about 52% for the top 10% and 66% for the top 1%, close to survey estimates (PRICE ICE 360° 2016, as reported: 34%, about 52% and 68%).</li>
           <li>Spending shares: HCES 2023-24 item-group shares at the rural and urban averages, mapped to GST categories, with Engel-curve slopes (assumed) so the food share falls as spending rises.</li>
-          <li>Income tax: new-regime slabs per earner after the standard deduction, 87A rebate with marginal relief, surcharge (10% above ₹50 lakh, 15% above ₹1 crore, 25% above ₹2 crore, with marginal relief at each threshold), 4% cess. Two-earner households split income 65:35. Old regime: slabs 0/5/20/30%, ₹50,000 standard deduction, nil tax up to ₹5 lakh taxable, surcharge up to 37%; deductions (80C, 80D, NPS, home-loan interest, 80TTA, HRA) are drawn by income band from CBDT and Receipt Budget evidence, and each earner pays under whichever regime is cheaper.</li>
+          <li>Income tax: new-regime slabs per earner after the standard deduction (salaried earners and pensioners only: each earner is salaried with the PLFS 2023-24 share of regular wage/salaried workers, 47.5% urban and 12.7% rural), 87A rebate with marginal relief, surcharge (10% above ₹50 lakh, 15% above ₹1 crore, 25% above ₹2 crore, with marginal relief at each threshold), 4% cess. Two-earner households split income 65:35. Old regime: slabs 0/5/20/30%, ₹50,000 standard deduction, nil tax up to ₹5 lakh taxable, surcharge up to 37%; deductions (80C, 80D, NPS, home-loan interest, 80TTA, HRA) are drawn by income band from CBDT and Receipt Budget evidence, and each earner pays under whichever regime is cheaper.</li>
           <li>GST items: each GST category is split into items (for example, biscuits, ghee, two-wheelers, medicines) using HCES 2023-24 item-group shares (NSS Report 592); splits inside a group that MoSPI does not publish are assumed. Each item has its own rate now and before 22 September 2025 (GST Council, 3 September 2025). The GST control for a category sets the rate of its standard-rated items; other items keep their own rates. Medicines and stationery, inside the otherwise untaxed spending, are taxed too. Only 54.7% of survey spending is treated as effectively bearing GST (purchases from unregistered or composition-scheme sellers, retail margins), calibrated so that the September 2025 rate changes cost about ₹93,300 crore, the government's gross estimate.</li>
-          <li>GST and fuel taxes: a share θ of any tax change passes to consumer prices (θ set under Assumptions). With "People buy less" on, quantities respond with constant price elasticities (fresh food −0.3, packaged food −0.6, clothing −0.8, durables −1.0, services −0.8, tobacco −0.4, fuel −0.3), and the household loss is the compensating variation. Revenue uses the new quantities; the part not passed on is borne by producers and is not assigned to households. Fuel taxes already built into prices are not counted; only changes to them are.</li>
+          <li>GST and fuel taxes: a share θ of any tax change passes to consumer prices (θ set under Assumptions). With "People buy less" on, quantities respond with constant price elasticities (fresh food −0.3, packaged food −0.6, clothing −0.8, durables −1.0, services −0.8, tobacco −0.4, fuel −0.3), and the household loss is the compensating variation. Revenue uses the new quantities; the part not passed on is borne by sellers and is not assigned to households; the Budget card shows how much that is (GST and fuel-tax revenue minus what shoppers pay, with quantities held fixed).</li>
+          <li>Taxes no control changes (optional, under Assumptions): corporation tax (₹11.09 lakh crore, 2025-26 RE; 80% on capital income, proxied by saving, and 20% on salaried earners' income), the Centre's and states' taxes on petroleum products (₹6.21 lakh crore, 2024-25, PPAC; half through fuel and travel spending, half through all spending), state excise (₹3.00 lakh crore, 2024-25 RE; tobacco, pan and intoxicants spending) and electricity duty (₹0.67 lakh crore; a quarter through fuel and electricity spending). Each total is shared out so the model matches the published figure. They are the same under both scenarios, so they change burdens, Gini and poverty levels, not the effect of a policy. Sources and assumed splits: data/coverage_sources.md.</li>
           <li>Welfare: free grain valued at ₹30 per kg; rural jobs-guarantee work (MGNREGA until June 2026, now VB-G RAM G) is offered to about 45% of rural households in the poorest half (about 5.5 crore households); PM-KISAN goes to about 48% of rural households (about 9.8 crore). Cash transfers, grain and MGNREGA are targeted by income decile.</li>
-          <li>Uncertainty: every result is recomputed on 16 alternative populations. Each has its own random draw and an evenly spread (Halton) combination of: top-income tail share 3–5% and Pareto α 1.58–1.67 (around the calibrated 4% and 1.625), saving rate ±3 percentage points, and spread within fractile classes ±8–16%. KPI ranges show the lowest and highest result across these populations and the main one.</li>
+          <li>Uncertainty: every result is recomputed on 16 alternative populations. Each has its own random draw and an evenly spread (Halton) combination of: top-income tail share 3–5% and Pareto α 1.58–1.67 (around the calibrated 4% and 1.625), saving rate ±3 percentage points, and spread within fractile classes ±8–16%. Each run also takes its own pass-through, between half and all of your setting, and in about half the runs people buy less when prices rise (always, if you turned that on). KPI ranges and the whiskers on the decile chart show the lowest and highest result across these runs and the main one.</li>
           <li>Pass-through: by default the same share θ applies to tax cuts and rises. The model also accepts separate shares for cuts and rises (used in the research tests in tools/research/), because Indian evidence suggests cuts reach prices less fully.</li>
           <li>Progressivity (in the JSON export): Kakwani indices for income tax, GST and fuel taxes, and all taxes (people ranked by pre-tax income per person), the indirect-tax Kakwani on a consumption base, the redistributive effect (Gini before tax minus Gini of disposable income), and tax burdens by income decile and by consumption decile.</li>
-          <li>Disposable income = income − income tax − GST and fuel-tax burden + transfers. Deciles rank households by per-person income. Poverty line: ₹2,000 per person per month (illustrative). Gini is computed over people.</li>
-          <li>Not modelled: state taxes, corporate tax, effects on growth, jobs or inflation.</li>
+          <li>Disposable income = income − income tax − GST and fuel-tax burden + transfers. Deciles rank households by per-person income. Gini is computed over people. Poverty line, chosen under Assumptions: ₹2,000 per person per month (illustrative, the default); half the median disposable income per person in the comparison scenario; or the World Bank's $3.00 or $4.20 a day (2021 PPP), ₹2,057 and ₹2,880 a month at survey-year prices (PPP factor 19.469, CPI 2021 to Aug 2023–Jul 2024). The World Bank lines are meant for consumption; here they are applied to disposable income, so rates are not comparable with official estimates.</li>
+          <li>Not modelled: changes to corporate or state taxes, behaviour other than spending (work, saving, tax avoidance), and capital gains and senior-citizen rules in the country view (both are in My household). Growth, jobs and prices are estimated separately with fiscal multipliers (the Economy-wide effects card), not fed back into incomes.</li>
           <li>Model version <span id="m-version"></span>. Changes that move results are listed in CHANGELOG.md in the source repository; share codes record the version they were made with.</li>
         </ul>
       </section>
@@ -337,12 +352,25 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
           <div>
             <div class="field"><label for="me-area" data-i18n="me.area"></label><select id="me-area"></select></div>
             <div class="field"><label for="me-size" data-i18n="me.size"></label><input type="number" id="me-size" min="1" max="20" step="1"></div>
-            <div class="field"><label for="me-e1"><span data-i18n="me.e1"></span><small data-i18n="me.e1.s"></small></label><input type="number" id="me-e1" min="0" step="10000"></div>
-            <div class="field"><label for="me-e2"><span data-i18n="me.e2"></span><small data-i18n="me.e2.s"></small></label><input type="number" id="me-e2" min="0" step="10000"></div>
             <div class="field"><label for="me-mgn" data-i18n-html="me.mgn"></label><input type="checkbox" id="me-mgn"></div>
             <div class="field"><label for="me-farmer" data-i18n-html="me.farmer"></label><input type="checkbox" id="me-farmer"></div>
+            <div class="seg-label" style="margin-top:12px" data-i18n="me.earner1"></div>
+            <div class="field"><label for="me-e1"><span data-i18n="me.e1"></span><small data-i18n="me.e1.s"></small></label><input type="number" id="me-e1" min="0" step="10000"></div>
+            <div class="field"><label for="me-sal1"><span data-i18n-html="me.sal"></span><small data-i18n-html="me.sal.s"></small></label><input type="checkbox" id="me-sal1"></div>
+            <div class="field"><label for="me-age1" data-i18n="me.age"></label><select id="me-age1" data-age="0"></select></div>
             <div class="field"><label for="me-ded80c"><span data-i18n-html="me.ded80c"></span><small data-i18n="me.ded80c.s"></small></label><input type="number" id="me-ded80c" min="0" step="10000"></div>
             <div class="field"><label for="me-ded-other"><span data-i18n-html="me.dedOther"></span><small data-i18n="me.dedOther.s"></small></label><input type="number" id="me-ded-other" min="0" step="10000"></div>
+            <div class="seg-label" style="margin-top:12px" data-i18n="me.earner2"></div>
+            <div class="field"><label for="me-e2"><span data-i18n="me.e2"></span><small data-i18n="me.e2.s"></small></label><input type="number" id="me-e2" min="0" step="10000"></div>
+            <div class="field"><label for="me-sal2"><span data-i18n-html="me.sal"></span><small data-i18n-html="me.sal.s"></small></label><input type="checkbox" id="me-sal2"></div>
+            <div class="field"><label for="me-age2" data-i18n="me.age"></label><select id="me-age2" data-age="1"></select></div>
+            <div class="field"><label for="me-ded80c2"><span data-i18n-html="me.ded80c"></span><small data-i18n="me.ded80c.s"></small></label><input type="number" id="me-ded80c2" min="0" step="10000"></div>
+            <div class="field"><label for="me-ded-other2"><span data-i18n-html="me.dedOther"></span><small data-i18n="me.dedOther.s"></small></label><input type="number" id="me-ded-other2" min="0" step="10000"></div>
+            <div class="seg-label" style="margin-top:12px" data-i18n-html="me.cgLabel"></div>
+            <div class="field"><label for="me-stcg"><span data-i18n="me.stcg"></span><small data-i18n="me.stcg.s"></small></label><input type="number" id="me-stcg" min="0" step="10000"></div>
+            <div class="field"><label for="me-ltcg-eq"><span data-i18n="me.ltcgEq"></span><small data-i18n="me.ltcgEq.s"></small></label><input type="number" id="me-ltcg-eq" min="0" step="10000"></div>
+            <div class="field"><label for="me-ltcg-other"><span data-i18n="me.ltcgOther"></span><small data-i18n="me.ltcgOther.s"></small></label><input type="number" id="me-ltcg-other" min="0" step="10000"></div>
+            <p class="method" style="margin:6px 0 0" data-i18n="me.cgNote"></p>
           </div>
           <div>
             <div class="seg-label" data-i18n="me.spendLabel"></div>
@@ -387,7 +415,9 @@ textarea { width: 100%; min-height: 120px; font: 12px var(--font-data); backgrou
     <main class="results" id="report-view" hidden>
       <section class="panel report" id="report"></section>
       <div class="row-actions">
-        <button type="button" class="btn" id="copy-report" data-i18n="btn.copyReport"></button>
+        <button type="button" class="btn" id="print-report" data-i18n="btn.print"></button>
+        <button type="button" class="btn ghost" id="dl-report" data-i18n="btn.dlReport"></button>
+        <button type="button" class="btn ghost" id="copy-report" data-i18n="btn.copyReport"></button>
         <span class="method" id="report-status" role="status"></span>
       </div>
       <p class="method" data-i18n="report.lang"></p>
@@ -541,7 +571,43 @@ const MODEL = (() => {
   const MPCE_URBAN = [2376, 3093, 3687, 4353, 4979, 5622, 6334, 7199, 8353, 10139, 12817, 20310];
   const AVG_MPCE = { rural: 4122, urban: 6996 };
   const PERSONS = 1.42e9;
-  const POVERTY_LINE = 2000 * 12;
+  // Poverty lines, ₹ per person per month (rs), or a share of the median (rel). Applied to disposable income.
+  const POVERTY_LINES = {
+    ill: { rs: 2000 },   // illustrative line used since version 0.5
+    rel: { rel: 0.5 },   // relative: half the median disposable income per person
+    // World Bank international lines (June 2025 update, 2021 PPP): $3.00 and $4.20 a day. Rupees = dollars ×
+    // 19.469 (India's 2021 PPP factor for household consumption, WDI PA.NUS.PRVT.PP) × 365/12, raised to the
+    // survey year's prices by CPI-Combined (2012=100): average Aug 2023–Jul 2024 186.86 / 2021 average 161.35.
+    // The World Bank applies these lines to consumption; here, as for the other lines, to disposable income.
+    wb300: { rs: 2057 },
+    wb420: { rs: 2880 }
+  };
+  const NOT_SALARIED = { salaried: false };
+  // Probability that an earner's income is salary or pension: share of workers in regular wage/salaried
+  // employment, PLFS 2023-24 (usual status): rural 12.7%, urban 47.5%. The model's earners above the tax
+  // threshold are mostly urban, so about 47% of them are salaried, close to the ITR-1 share of returns
+  // (45.8% for AY 2024-25, PIB 2 Aug 2024). No sourced gradient by income, so none is applied.
+  function salariedShare(urban) { return urban ? 0.475 : 0.127; }
+  // Taxes no control changes, for A.other (sources: data/coverage_sources.md). crore: ₹ crore a year;
+  // household: share borne by resident households; base: how the household part is shared out. The cons base
+  // (all spending) carries what reaches households through the prices of other goods. Base splits marked
+  // "assumption" are not published figures.
+  const OTHER_TAXES = { items: [
+    // Corporation tax, 2025-26 RE (Budget at a Glance 2026-27). 80% on capital, 20% on labour (Tax Policy Center;
+    // CBO/JCT use 75/25; an Indian manufacturing study finds 96/4, MSE WP 234). household 1 overstates: part
+    // falls on foreign and public-sector owners.
+    { id: 'corp', crore: 1109000, household: 1, base: { capital: 0.8, labour: 0.2 } },
+    // Centre's excise, cesses and customs plus states' VAT on petroleum products, 2024-25 (PPAC; GST on
+    // petroleum products left out, as the GST model covers it). Half through households' own fuel and travel
+    // spending, half through other prices (assumption: PPAC/CRIS 2021 finds 96% of petrol goes to private
+    // vehicles but only about 23% of diesel to cars, buses, taxis and three-wheelers).
+    { id: 'fuel', crore: 620904, household: 1, base: { fuel: 0.5, cons: 0.5 } },
+    // State excise, all states and UTs, 2024-25 RE (RBI State Finances 2025-26, Appendix I); mostly alcohol.
+    { id: 'excise', crore: 300183, household: 1, base: { sin: 1 } },
+    // Taxes and duties on electricity, all states and UTs, 2024-25 RE (same table). A quarter through
+    // households' own bills, the rest through other prices (assumption).
+    { id: 'elec', crore: 66917, household: 1, base: { fuel: 0.25, cons: 0.75 } }
+  ] };
   const GRAIN_PRICE = 30;
   // topAlpha is calibrated (30 Nov 2026, tools/research/analysis.html) so that individuals' income tax under current
   // law ≈ ₹11 lakh crore: non-corporate tax was ₹12.41 lakh crore in 2025-26 (provisional, Lok Sabha Q 3502,
@@ -553,7 +619,9 @@ const MODEL = (() => {
   // stratTop: stratified draws for the top-income correction (see buildPopulation).
   // Saving: saveShift, saveSlope and saveCap give an overall saving rate of about 33%, about 52% for the top 10%
   // and 66% for the top 1% (survey evidence: PRICE ICE 360° 2016, as reported: 34%, about 52% and 68%).
-  const DEFAULT_OPT = { topShare: 0.04, topAlpha: 1.625, saveShift: 0.05, jitter: 0.12, tailAlpha: 3, stratTop: true, topOversample: 10, saveCap: 0.8, saveSlope: 0.15 };
+  // uprate: factor applied to every household's spending and income after they are built, to move the survey-year
+  // (2023-24) population to a later year's rupees; shares and saving rates keep their survey-year values. 1 = none.
+  const DEFAULT_OPT = { topShare: 0.04, topAlpha: 1.625, saveShift: 0.05, jitter: 0.12, tailAlpha: 3, stratTop: true, topOversample: 10, saveCap: 0.8, saveSlope: 0.15, salariedSplit: true, uprate: 1 };
 
   // Old regime: share of earners claiming each deduction and average amount among claimants, by gross income
   // per earner. Assumptions calibrated to CBDT ITR statistics AY 2023-24 and Receipt Budget revenue-forgone
@@ -566,7 +634,26 @@ const MODEL = (() => {
     { upto: 50e5, c80: [0.92, 148000], d80: [0.60, 35000], nps: [0.28, 50000], hl: [0.20, 180000], tta: [0.65, 7000], hra: [0.40, 400000] },
     { upto: Infinity, c80: [0.90, 148000], d80: [0.60, 38000], nps: [0.25, 50000], hl: [0.18, 190000], tta: [0.65, 8000], hra: [0.30, 600000] }
   ];
-  const OLD_SLABS = [{ upto: 2.5e5, rate: 0 }, { upto: 5e5, rate: 5 }, { upto: 10e5, rate: 20 }, { upto: null, rate: 30 }];
+  // Old regime basic exemption by age: below 60, 60–79 (senior citizen), 80 and over (super senior citizen).
+  const OLD_EXEMPT = { u60: 2.5e5, s60: 3e5, s80: 5e5 };
+  const oldSlabsFor = age => [{ upto: OLD_EXEMPT[age] || OLD_EXEMPT.u60, rate: 0 }].concat(age === 's80' ? [] : [{ upto: 5e5, rate: 5 }], [{ upto: 10e5, rate: 20 }, { upto: null, rate: 30 }]);
+  // Capital gains taxed at special rates (Budget 2024 rates, unchanged in 2025-26): listed equity held up to a
+  // year, Section 111A, 20%; listed equity held longer, Section 112A, 12.5% above ₹1.25 lakh a year; other
+  // long-term gains, Section 112, 12.5% without indexation. Surcharge on these gains is capped at 15%.
+  const CG = { stcgRate: 0.20, ltcgRate: 0.125, ltcgEqExempt: 1.25e5, surchargeCap: 0.15 };
+  function cgParts(cg) {
+    const v = x => Math.max(0, Number(x) || 0);
+    const st = v(cg && cg.stcg), le = v(cg && cg.ltcgEq), lo = v(cg && cg.ltcgOther);
+    return { st, le, lo, total: st + le + lo };
+  }
+  // Tax on these gains before surcharge and cess. A resident may set the part of the basic exemption that
+  // normal income leaves unused against the gains; it is used first against the gains taxed at 20%.
+  function cgTax(c, unused) {
+    let u = Math.max(0, unused);
+    const use = x => { const d = Math.min(u, x); u -= d; return x - d; };
+    const st = use(c.st), le = use(Math.max(0, c.le - CG.ltcgEqExempt)), lo = use(c.lo);
+    return st * CG.stcgRate + (le + lo) * CG.ltcgRate;
+  }
   function drawDeductions(gross, r) {
     const b = OLD_BANDS.find(x => gross <= x.upto);
     const pick = ([share, avg]) => { const claim = r() < share, f = 0.6 + 0.8 * r(); return claim ? avg * f : 0; };
@@ -575,19 +662,31 @@ const MODEL = (() => {
   }
   function dedTotal(d, old) { return Math.min(d.c80, old.cap80C) + d.d80 + d.nps + d.hl + d.tta + d.hra; }
   const oldSurchargeRate = x => x > 5e7 ? 0.37 : surchargeRate(x);
+  // o (optional, per earner): { salaried: false if the income is not salary or pension, so there is no standard
+  // deduction; age: 'u60' | 's60' | 's80'; cg: capital gains { stcg, ltcgEq, ltcgOther } }.
+  const isSalaried = o => !o || o.salaried !== false;
   // Section 87A rebate (₹12,500) makes old-regime tax nil up to ₹5 lakh taxable; no relief above it.
-  const oldBase = x => x <= 5e5 ? 0 : slabTax(x, OLD_SLABS);
-  function incomeTaxOld(gross, ded, surchargeOn) {
-    const taxable = Math.max(0, gross - 50000 - ded);
-    const t = surchargeOn ? withSurcharge(taxable, oldBase, oldSurchargeRate, [5e6, 1e7, 2e7, 5e7]) : oldBase(taxable);
-    return t * 1.04;
+  function incomeTaxOld(gross, ded, surchargeOn, o) {
+    const slabs = oldSlabsFor(o && o.age), base = x => x <= 5e5 ? 0 : slabTax(x, slabs);
+    const taxable = Math.max(0, gross - (isSalaried(o) ? 50000 : 0) - ded);
+    const c = cgParts(o && o.cg);
+    if (!c.total) {
+      const t = surchargeOn ? withSurcharge(taxable, base, oldSurchargeRate, [5e6, 1e7, 2e7, 5e7]) : base(taxable);
+      return t * 1.04;
+    }
+    // With capital gains (approximate: no marginal relief on surcharge): the rebate and the surcharge rate
+    // depend on total income including the gains; the 87A rebate is applied to tax on normal income only.
+    const total = taxable + c.total;
+    const normal = total <= 5e5 ? 0 : slabTax(taxable, slabs);
+    const g = cgTax(c, slabs[0].upto - taxable), s = surchargeOn ? oldSurchargeRate(total) : 0;
+    return (normal * (1 + s) + g * (1 + Math.min(s, CG.surchargeCap))) * 1.04;
   }
   // Each earner pays under whichever regime is cheaper, if the old regime is allowed.
-  function earnerTax(gross, ded, p) {
-    const n = incomeTax(gross, p.tax);
+  function earnerTax(gross, ded, p, o) {
+    const n = incomeTax(gross, p.tax, o);
     if (!p.old.allowed || !ded) return { tax: n, old: false };
-    const o = incomeTaxOld(gross, typeof ded === 'number' ? ded : dedTotal(ded, p.old), p.tax.surcharge);
-    return o < n ? { tax: o, old: true } : { tax: n, old: false };
+    const od = incomeTaxOld(gross, typeof ded === 'number' ? ded : dedTotal(ded, p.old), p.tax.surcharge, o);
+    return od < n ? { tax: od, old: true } : { tax: n, old: false };
   }
 
   function sharesFor(urban, mpce) {
@@ -606,8 +705,92 @@ const MODEL = (() => {
     return Math.min(cap == null ? DEFAULT_OPT.saveCap : cap, Math.max(0, s));
   }
 
+  // Population from survey unit records instead of the published fractile tables. opt.records is a list of
+  // { u: 1 if urban, n: size, m: monthly spending per person, w: survey weight, f: 1 if a farm household,
+  //   e: [[annual earnings of one member, 1 if regular salaried/wage], ...] }, e.g. PLFS household records.
+  // - Spending is aligned to HCES 2023-24 (opt.alignHces, default on): within each sector, households are ranked by
+  //   per-person spending (person-weighted) and multiplied by HCES MPCE / survey MPCE for their fractile class,
+  //   interpolated between class mid-points, so levels match HCES while each household keeps its rank, size, earners
+  //   and earnings. (The one-question spending item in a labour survey records less than the HCES schedule.)
+  // - Income is the larger of reported earnings and the income the household's spending implies
+  //   (spending / (1 - saving rate)); income above reported earnings goes to the main earner. Members with regular
+  //   wages are salaried. A household with no reported earner gets one, salaried with the usual probability.
+  // - The top topShare of households (by weight, in spending order) get the same Pareto tail as buildPopulation;
+  //   their spending and earnings are scaled together, and each becomes topOversample copies. opt.tailCap (default
+  //   150) caps a tail household's spending at that multiple of where the tail starts.
+  function buildFromRecords(opt, seed) {
+    const r = mulberry(seed), r2 = mulberry(seed + 7), r3 = mulberry(seed + 13);
+    let hh = opt.records.map(x => ({ urban: !!x.u, size: x.n, mpce: x.m, w: x.w, farmer: !!x.f, mgnOffer: false,
+      earn: x.e.map(e => ({ y: e[0], sal: !!e[1] })) }));
+    if (opt.alignHces !== false) for (const urban of [false, true]) {
+      const s = hh.filter(h => h.urban === urban).sort((a, b) => a.mpce - b.mpce);
+      const tot = s.reduce((t, h) => t + h.w * h.size, 0), pos = [], sum = new Array(12).fill(0), wt = new Array(12).fill(0);
+      const edges = [0]; FRACTILE_SHARE.forEach(f => edges.push(edges[edges.length - 1] + f));
+      let c = 0;
+      s.forEach(h => {
+        const q = (c + h.w * h.size / 2) / tot; c += h.w * h.size; pos.push(q);
+        let k = 0; while (k < 11 && q >= edges[k + 1]) k++;
+        sum[k] += h.mpce * h.w * h.size; wt[k] += h.w * h.size;
+      });
+      const target = urban ? MPCE_URBAN : MPCE_RURAL, mid = [], ratio = [];
+      for (let k = 0; k < 12; k++) { mid.push((edges[k] + edges[k + 1]) / 2); ratio.push(target[k] / (sum[k] / wt[k])); }
+      s.forEach((h, i) => {
+        const q = pos[i]; let k = 0; while (k < 10 && q > mid[k + 1]) k++;
+        const t = Math.min(1, Math.max(0, (q - mid[k]) / (mid[k + 1] - mid[k])));
+        h.mpce *= ratio[k] + t * (ratio[k + 1] - ratio[k]);
+      });
+    }
+    hh.forEach(h => { h.surveyMpce = h.mpce; h.mgnOffer = !h.urban && r() < 0.45; });
+    hh.sort((a, b) => a.mpce - b.mpce);
+    const W = hh.reduce((t, h) => t + h.w, 0);
+    let c = 0, top0 = hh.length;
+    for (let i = 0; i < hh.length; i++) { if (c >= W * (1 - opt.topShare)) { top0 = i; break; } c += hh[i].w; }
+    if (top0 < hh.length) {
+      const xmin = hh[top0].mpce, Wt = W - c, K = opt.topOversample, tail = [];
+      let a = 0;
+      for (let i = top0; i < hh.length; i++) {
+        const src = hh[i];
+        for (let j = 0; j < K; j++) {
+          const q = (a + (j + 0.5) * src.w / K) / Wt;
+          const mpce = Math.max(src.mpce, xmin * Math.min(opt.tailCap || 150, Math.pow(1 - q, -1 / opt.topAlpha))), g = mpce / src.mpce;
+          tail.push(Object.assign({}, src, { mpce, w: src.w / K, tail: true, earn: src.earn.map(e => ({ y: e.y * g, sal: e.sal })) }));
+        }
+        a += src.w;
+      }
+      hh.length = top0;
+      hh.push(...tail);
+    }
+    for (const h of hh) {
+      h.cons = h.mpce * h.size * 12;
+      const implied = h.cons / (1 - savingRate(h.mpce, opt.saveShift, opt.saveCap, opt.saveSlope));
+      if (!h.earn.length) h.earn.push({ y: 0, sal: r3() < salariedShare(h.urban) });
+      h.earn.sort((x, y) => y.y - x.y);
+      const earned = h.earn.reduce((t, e) => t + e.y, 0);
+      h.income = Math.max(earned, implied);
+      h.earn[0].y += h.income - earned;
+      if (opt.uprate !== 1) { h.cons *= opt.uprate; h.income *= opt.uprate; }
+      h.earners = h.earn.length;
+      h.split = h.earn.map(e => e.y / (h.income / (opt.uprate || 1)));
+      h.ded = h.split.map(f => drawDeductions(h.income * f, r2));
+      h.sal = h.earn.map(e => e.sal);
+      h.shares = sharesFor(h.urban, h.mpce);
+      delete h.earn;
+    }
+    return finishPopulation(hh, opt);
+  }
+  // Deciles of households (by weight), ranked by per-person income, and population totals.
+  function finishPopulation(hh, opt) {
+    const sorted = hh.slice().sort((a, b) => a.income / a.size - b.income / b.size);
+    const totHh = hh.reduce((s, h) => s + h.w, 0), decileMax = new Array(10).fill(0);
+    let cw = 0;
+    sorted.forEach(h => { h.decile = Math.min(10, Math.floor(cw * 10 / totHh + 1e-9) + 1); cw += h.w; decileMax[h.decile - 1] = h.income / h.size; });
+    const mpceSorted = hh.map(h => ({ m: h.mpce, w: h.size * h.w })).sort((a, b) => a.m - b.m);
+    const totalPeople = hh.reduce((s, h) => s + h.size * h.w, 0);
+    return { hh, weight: PERSONS / totalPeople, decileMax, mpceSorted, totalPeople, households: totHh, opt };
+  }
   function buildPopulation(n, seed, options) {
     const opt = Object.assign({}, DEFAULT_OPT, options || {});
+    if (opt.records) return buildFromRecords(opt, seed);
     const r = mulberry(seed);
     const hh = [];
     for (let i = 0; i < n; i++) {
@@ -646,22 +829,19 @@ const MODEL = (() => {
       for (let i = top0; i < n; i++) hh[i].mpce *= Math.min(150, Math.pow(1 - r(), -1 / opt.topAlpha));
     }
     const r2 = mulberry(seed + 7); // separate stream so deductions do not disturb the calibrated draws
+    const r3 = mulberry(seed + 13); // and another for whether each earner is salaried
     for (const h of hh) {
       h.cons = h.mpce * h.size * 12;
       h.income = h.cons / (1 - savingRate(h.mpce, opt.saveShift, opt.saveCap, opt.saveSlope));
+      if (opt.uprate !== 1) { h.cons *= opt.uprate; h.income *= opt.uprate; }
       h.earners = (h.income > 300000 && r() < 0.35) ? 2 : 1;
       h.split = h.earners === 2 ? [0.65, 0.35] : [1];
       h.ded = h.split.map(f => drawDeductions(h.income * f, r2));
+      // Salaried or pension income gets the standard deduction; business, professional and farm income does not.
+      h.sal = h.split.map(f => !opt.salariedSplit || r3() < salariedShare(h.urban, h.income * f));
       h.shares = sharesFor(h.urban, h.mpce);
     }
-    // Deciles of households (by weight), ranked by per-person income.
-    const sorted = hh.slice().sort((a, b) => a.income / a.size - b.income / b.size);
-    const totHh = hh.reduce((s, h) => s + h.w, 0), decileMax = new Array(10).fill(0);
-    let cw = 0;
-    sorted.forEach(h => { h.decile = Math.min(10, Math.floor(cw * 10 / totHh + 1e-9) + 1); cw += h.w; decileMax[h.decile - 1] = h.income / h.size; });
-    const mpceSorted = hh.map(h => ({ m: h.mpce, w: h.size * h.w })).sort((a, b) => a.m - b.m);
-    const totalPeople = hh.reduce((s, h) => s + h.size * h.w, 0);
-    return { hh, weight: PERSONS / totalPeople, decileMax, mpceSorted, totalPeople, households: totHh, opt };
+    return finishPopulation(hh, opt);
   }
 
   function surchargeRate(taxable) { return taxable > 2e7 ? 0.25 : taxable > 1e7 ? 0.15 : taxable > 5e6 ? 0.10 : 0; }
@@ -690,10 +870,22 @@ const MODEL = (() => {
     const t = slabTax(taxable, tax.slabs);
     return tax.rebateLimit > 0 ? Math.min(t, taxable - tax.rebateLimit) : t;
   }
-  function incomeTax(gross, tax) {
-    const taxable = Math.max(0, gross - tax.stdDeduction);
-    const t = tax.surcharge ? withSurcharge(taxable, x => newBase(x, tax), surchargeRate, [5e6, 1e7, 2e7]) : newBase(taxable, tax);
-    return t * (1 + tax.cess / 100);
+  function incomeTax(gross, tax, o) {
+    const taxable = Math.max(0, gross - (isSalaried(o) ? tax.stdDeduction : 0));
+    const c = cgParts(o && o.cg);
+    if (!c.total) {
+      const t = tax.surcharge ? withSurcharge(taxable, x => newBase(x, tax), surchargeRate, [5e6, 1e7, 2e7]) : newBase(taxable, tax);
+      return t * (1 + tax.cess / 100);
+    }
+    // With capital gains (approximate: no marginal relief on surcharge). Total income including the gains
+    // decides whether the 87A rebate applies, but the rebate cannot be used against tax on the gains
+    // (Finance Act 2025); marginal relief above the limit is applied to tax on normal income.
+    const total = taxable + c.total;
+    let normal = slabTax(taxable, tax.slabs);
+    if (tax.rebateLimit > 0) normal = total <= tax.rebateLimit ? 0 : Math.min(normal, total - tax.rebateLimit);
+    const first = tax.slabs[0], exempt = first && first.rate === 0 ? (first.upto == null ? Infinity : first.upto) : 0;
+    const g = cgTax(c, exempt - taxable), s = tax.surcharge ? surchargeRate(total) : 0;
+    return (normal * (1 + s) + g * (1 + Math.min(s, CG.surchargeCap))) * (1 + tax.cess / 100);
   }
 
   // Price effect of moving a category's tax: returns { rev, burden } for spending s0 at today's prices.
@@ -743,17 +935,17 @@ const MODEL = (() => {
     rev += cons * f.exempt.rev; burden += cons * f.exempt.burden;
     return { rev, burden };
   }
-  function evaluate(h, p, F, A) {
+  function evaluate(h, p, F, A, other) {
     let it = 0, oldN = 0, filers = 0;
     h.split.forEach((f, i) => {
-      const gross = h.income * f, et = earnerTax(gross, h.ded[i], p);
+      const gross = h.income * f, et = earnerTax(gross, h.ded[i], p, h.sal && !h.sal[i] ? NOT_SALARIED : undefined);
       it += et.tax;
       if (gross > 4e5) { filers++; if (et.old) oldN++; }
     });
     const g = gstOn(h.cons, h.shares, h.urban, F), gstRev = g.rev, gst = g.burden;
     const fe = fuelEffect(h.cons * h.shares.fuel, p.fuel, passShare(A, 0, p.fuel), A.elastic ? FUEL.elast : 0);
-    const parts = transferParts(h, p, h.decile), tr = parts.total;
-    return { it, gstRev, gst, fuelRev: fe.rev, fuel: fe.burden, tr, parts, disp: h.income - it - gst - fe.burden + tr, oldN, filers };
+    const parts = transferParts(h, p, h.decile), tr = parts.total, ot = other || 0;
+    return { it, gstRev, gst, fuelRev: fe.rev, fuel: fe.burden, tr, parts, other: ot, disp: h.income - it - gst - fe.burden - ot + tr, oldN, filers };
   }
 
   function lorenzAndGini(items, key) {
@@ -795,10 +987,50 @@ const MODEL = (() => {
     return d.map(q => ({ decile: q.decile, itPctIncome: q.it / q.income * 100, indPctIncome: q.ind / q.income * 100,
       indPctCons: q.ind / q.cons * 100, trPctIncome: q.tr / q.income * 100 }));
   }
-  function poverty(items, key) {
+  function poverty(items, key, line) {
     let poor = 0, all = 0;
-    for (const x of items) { all += x.size; if (x[key] / x.size < POVERTY_LINE) poor += x.size; }
+    for (const x of items) { all += x.size; if (x[key] / x.size < line) poor += x.size; }
     return poor / all;
+  }
+  // Poverty gap index (FGT1): average shortfall below the line as a share of the line, over all people.
+  function povertyGap(items, key, line) {
+    let gap = 0, all = 0;
+    for (const x of items) { all += x.size; const v = x[key] / x.size; if (v < line) gap += x.size * (line - v) / line; }
+    return gap / all;
+  }
+  // People-weighted median of per-person values.
+  function medianPc(items, key) {
+    const s = items.map(x => ({ v: x[key] / x.size, w: x.size })).sort((a, b) => a.v - b.v);
+    const half = s.reduce((a, x) => a + x.w, 0) / 2;
+    let cw = 0;
+    for (const x of s) { cw += x.w; if (cw >= half) return x.v; }
+    return 0;
+  }
+  // Annual poverty line per person. A relative line is a share of the median disposable income per person
+  // under the comparison scenario, so both scenarios are judged against the same line.
+  function povertyLine(A, rows) {
+    const pl = POVERTY_LINES[A.pov] || POVERTY_LINES.ill;
+    // A.priceLevel scales the rupee lines (survey-year prices) to the prices of an uprated population.
+    return pl.rel ? pl.rel * medianPc(rows, 'bDisp') : pl.rs * 12 * (A.priceLevel || 1);
+  }
+  // Taxes that no control changes (A.other): each total is shared out in proportion to a base, so the model's
+  // total matches the published figure. The same amounts apply under both scenarios, so they move levels
+  // (burden, Gini, poverty), not the changes a policy causes. Bases: fuel = spending on fuel, electricity and
+  // travel; sin = tobacco, pan and intoxicants; capital = saving (income minus spending), a stand-in for
+  // capital income; labour = income of salaried earners; cons = all spending.
+  function otherTaxSetup(pop, A) {
+    if (!A.other) return null;
+    const sums = { fuel: 0, sin: 0, capital: 0, labour: 0, cons: 0 };
+    const baseOf = h => ({ fuel: h.cons * h.shares.fuel, sin: h.cons * h.shares.sin, cons: h.cons, capital: Math.max(0, h.income - h.cons),
+      labour: h.split.reduce((s, f, i) => s + (h.sal && !h.sal[i] ? 0 : h.income * f), 0) });
+    for (const h of pop.hh) { const b = baseOf(h); for (const k in sums) sums[k] += b[k] * h.w; }
+    // Rupees per unit of each base, for each tax.
+    const per = OTHER_TAXES.items.map(it => ({ id: it.id, shares: Object.entries(it.base).map(([k, s]) => [k, sums[k] ? it.crore * 1e7 * it.household * s / (sums[k] * pop.weight) : 0]) }));
+    return h => {
+      const b = baseOf(h), out = { total: 0 };
+      for (const x of per) { let v = 0; for (const [k, r] of x.shares) v += r * b[k]; out[x.id] = v; out.total += v; }
+      return out;
+    };
   }
 
   // baseP = comparison scenario; newP = user's scenario; pg = GST built into today's prices; A = assumptions.
@@ -811,12 +1043,24 @@ const MODEL = (() => {
     // pg: the GST built into today's prices, either a policy (with item detail) or a map of category rates.
     const pgP = pg && pg.gst ? pg : { gst: pg };
     const Fb = gstFactors(baseP, pgP, A), Fn = gstFactors(newP, pgP, A);
+    // Sellers' share: GST and fuel-tax revenue minus what shoppers pay through prices, with quantities held
+    // fixed, so it is the part of a tax change that sellers absorb when pass-through is below 100%.
+    const A0 = Object.assign({}, A, { elastic: false }), Fb0 = gstFactors(baseP, pgP, A0), Fn0 = gstFactors(newP, pgP, A0);
+    const sellerGap = (h, p, F0) => {
+      const g = gstOn(h.cons, h.shares, h.urban, F0), sf = h.cons * h.shares.fuel;
+      return (g.rev - g.burden) + sf * (p.fuel / 100) * (1 - passShare(A, 0, p.fuel));
+    };
+    let sellers = 0, bOther = 0;
+    const otherOf = otherTaxSetup(pop, A);
     for (const h of hh) {
-      const b = evaluate(h, baseP, Fb, A), n = evaluate(h, newP, Fn, A), w = h.w;
+      const ot = otherOf ? otherOf(h) : null;
+      const b = evaluate(h, baseP, Fb, A, ot && ot.total), n = evaluate(h, newP, Fn, A, ot && ot.total), w = h.w;
+      sellers += (sellerGap(h, newP, Fn0) - sellerGap(h, baseP, Fb0)) * w;
+      if (ot) { bOther += ot.total * w; for (const k in ot) if (k !== 'total') tot['o_' + k] = (tot['o_' + k] || 0) + ot[k] * w; }
       // Rows hold weighted household totals; size is weighted people, so per-person values are unchanged.
       rows.push({ size: h.size * w, bDisp: b.disp * w, nDisp: n.disp * w, income: h.income * w, cons: h.cons * w,
-        it: n.it * w, ind: (n.gst + n.fuel) * w, tax: (n.it + n.gst + n.fuel) * w, tr: n.tr * w,
-        bIt: b.it * w, bInd: (b.gst + b.fuel) * w, bTax: (b.it + b.gst + b.fuel) * w });
+        it: n.it * w, ind: (n.gst + n.fuel) * w, tax: (n.it + n.gst + n.fuel + n.other) * w, tr: n.tr * w,
+        bIt: b.it * w, bInd: (b.gst + b.fuel) * w, bTax: (b.it + b.gst + b.fuel + b.other) * w, oth: n.other * w });
       totW += w;
       tot.bIt += b.it * w; tot.nIt += n.it * w; tot.bGst += b.gstRev * w; tot.nGst += n.gstRev * w;
       tot.bFuel += b.fuelRev * w; tot.nFuel += n.fuelRev * w; tot.bTr += b.tr * w; tot.nTr += n.tr * w;
@@ -827,8 +1071,9 @@ const MODEL = (() => {
       if (ch > 0.001) gain += w; else if (ch < -0.001) lose += w;
       const d = dec[h.decile - 1];
       d.n += w; d.income += h.income * w; d.bDisp += b.disp * w; d.nDisp += n.disp * w;
-      d.bTax += (b.it + b.gst + b.fuel) * w; d.nIt += n.it * w; d.nGst += (n.gst + n.fuel) * w; d.nTr += n.tr * w;
+      d.bTax += (b.it + b.gst + b.fuel + b.other) * w; d.nIt += n.it * w; d.nGst += (n.gst + n.fuel) * w; d.nTr += n.tr * w; d.nOther = (d.nOther || 0) + n.other * w;
     }
+    const line = povertyLine(A, rows);
     const toCr = v => v * weight / 1e7;
     const bL = lorenzAndGini(rows, 'bDisp'), nL = lorenzAndGini(rows, 'nDisp');
     // Progressivity (people ranked by pre-tax income per person). Kakwani = concentration index of the tax
@@ -855,16 +1100,20 @@ const MODEL = (() => {
         delta: { it: toCr(tot.nIt - tot.bIt), gst: toCr(tot.nGst - tot.bGst), fuel: toCr(tot.nFuel - tot.bFuel),
           cash: toCr(tot.d_cash || 0), pds: toCr(tot.d_pds || 0), mgn: toCr(tot.d_mgn || 0), kisan: toCr(tot.d_kisan || 0) }
       },
+      sellers: toCr(sellers),
+      otherTaxes: otherOf ? Object.assign({ total: toCr(bOther) }, Object.fromEntries(OTHER_TAXES.items.map(it => [it.id, toCr(tot['o_' + it.id] || 0)]))) : null,
       payerShare: tot.payers / totW,
       oldShare: tot.filers ? tot.oldN / tot.filers : 0,
       gainShare: gain / totW, loseShare: lose / totW,
       gini: { base: bL.gini, next: nL.gini },
       lorenz: { base: bL.pts, next: nL.pts },
-      poverty: { base: poverty(rows, 'bDisp'), next: poverty(rows, 'nDisp') },
+      povertyLine: line / 12,
+      poverty: { base: poverty(rows, 'bDisp', line), next: poverty(rows, 'nDisp', line) },
+      povertyGap: { base: povertyGap(rows, 'bDisp', line), next: povertyGap(rows, 'nDisp', line) },
       deciles: dec.map(d => ({
         decile: d.decile, households: d.n * weight, avgIncome: d.income / d.n,
         changeRs: (d.nDisp - d.bDisp) / d.n, changePct: (d.nDisp - d.bDisp) / d.bDisp * 100,
-        itPct: d.nIt / d.income * 100, gstPct: d.nGst / d.income * 100,
+        itPct: d.nIt / d.income * 100, gstPct: d.nGst / d.income * 100, otherPct: (d.nOther || 0) / d.income * 100,
         baseBurdenPct: d.bTax / d.income * 100, transfer: d.nTr / d.n
       }))
     };
@@ -879,13 +1128,19 @@ const MODEL = (() => {
     for (let d = 0; d < 10; d++) if (pcIncome <= pop.decileMax[d]) return d + 1;
     return 10;
   }
+  // user.persons: one entry per earner { gross, salaried, age, ded (old-regime deductions), cg (capital gains) }.
+  // (Older callers pass user.earners and user.ded, which apply to earner 1 only.)
   function personal(pop, user, baseP, newP, pg, A) {
-    const income = user.earners.reduce((s, v) => s + v, 0);
+    const ps = user.persons || user.earners.map((e, i) => ({ gross: e, ded: i === 0 ? (user.ded || 0) : 0 }));
+    const income = ps.reduce((s, x) => s + (x.gross || 0) + cgParts(x.cg).total, 0);
     const decile = decileOf(pop, income / Math.max(1, user.size));
     const pgP = pg && pg.gst ? pg : { gst: pg };
     const one = p => {
       let it = 0, oldUsed = false;
-      user.earners.forEach((e, i) => { const et = earnerTax(e, i === 0 ? (user.ded || 0) : 0, p); it += et.tax; if (et.old) oldUsed = true; });
+      ps.forEach(x => {
+        if (!(x.gross > 0) && !cgParts(x.cg).total) return;
+        const et = earnerTax(x.gross || 0, x.ded || 0, p, x); it += et.tax; if (et.old) oldUsed = true;
+      });
       // Each category's spending is split into GST items as for model households of the same area.
       const F = gstFactors(p, pgP, A)[user.urban ? 'urban' : 'rural'];
       let gst = 0;
@@ -910,7 +1165,7 @@ const MODEL = (() => {
     return out;
   }
 
-  return { CATS, OTHER, FUEL, DEFAULT_OPT, buildPopulation, run, incomeTax, incomeTaxOld, earnerTax, personal, sharesFor, savingRate, AVG_MPCE, surveyCheck, taxEffect, concIndex, GST_ITEMS, PRE_GST2, itemRate };
+  return { CATS, OTHER, FUEL, DEFAULT_OPT, buildPopulation, finishPopulation, run, incomeTax, incomeTaxOld, earnerTax, personal, sharesFor, savingRate, AVG_MPCE, surveyCheck, taxEffect, concIndex, GST_ITEMS, PRE_GST2, itemRate, CG, OTHER_TAXES, POVERTY_LINES };
 })();
 // ===MODEL END===
 
@@ -990,8 +1245,8 @@ const STR = {
     'f.c80': '[[c80|Section 80C]] limit', 'f.c80.s': '₹ a year; old regime only',
     'f.econ': 'State of the economy', 'f.econ.s': 'Changes the size of [[multiplier|multipliers]]',
     'econ.slack': 'Spare capacity', 'econ.normal': 'Normal', 'econ.hot': 'Overheated',
-    'me.ded80c': '[[c80|80C]] savings, earner 1', 'me.ded80c.s': 'PPF, EPF, insurance, ELSS; ₹ a year; old regime only, capped by the 80C limit',
-    'me.dedOther': 'Other old-regime deductions, earner 1', 'me.dedOther.s': '80D, NPS, HRA, home-loan interest; ₹ a year',
+    'me.ded80c': '[[c80|80C]] savings', 'me.ded80c.s': 'PPF, EPF, insurance, ELSS; ₹ a year; old regime only, capped by the 80C limit',
+    'me.dedOther': 'Other old-regime deductions', 'me.dedOther.s': '80D, NPS, HRA, home-loan interest; ₹ a year',
     'me.k.oldUsed': 'Old regime is cheaper for you',
     'macro.title': 'Economy-wide effects (rough estimate)',
     'macro.sub': 'First-year effects worked out from published Indian multipliers. Treat these as indicative ranges, not forecasts.',
@@ -1005,7 +1260,26 @@ const STR = {
     'live.title': 'Latest official numbers', 'live.sub': 'Fetched automatically from MoSPI (api.mospi.gov.in); last refreshed {d}. Shown for context; the simulation itself uses Budget 2025-26 rules.',
     'live.cpi': 'Consumer price inflation', 'live.ur': 'Unemployment rate', 'live.iip': 'Industrial output growth', 'live.trend': 'last {n} months',
     'ch.solve': 'Show a solution', 'ch.solved': 'A working solution is loaded. Change one setting at a time to see when the goal breaks.',
-    'gloss.title': 'Glossary', 'btn.copyReport': 'Copy report as text', 'report.lang': 'The report is written in English so it can be shared with any reader.'
+    'gloss.title': 'Glossary', 'btn.copyReport': 'Copy report as text', 'report.lang': 'The report is written in English so it can be shared with any reader.',
+    'kpi.rangeCh': 'Change ranges from {a} to {b}', 'pp': 'pp', 'kpi.povLine': 'Line: {v} a person a month',
+    'kpi.sellersPay': '{v} of this is paid by sellers, not shoppers', 'kpi.sellersKeep': 'Sellers keep {v} of the tax cut instead of lowering prices',
+    'legend.other': 'Taxes no control changes',
+    'ch.st.pov': 'Poverty {a} → {b}; budget {c}', 'ch.st.prog': 'Decile 1 {a}, decile 10 {b}; budget {c}', 'ch.st.raise': 'Budget {c}; worst of deciles 1–5 {a}',
+    'ch.st.gini': 'Gini {a} → {b}; budget {c}', 'ch.st.rural': 'Deciles 1–3 {a}; budget {c}',
+    'cmp.shared': 'Comparison from the link',
+    'link.bad': 'This link could not be read, so a default scenario is shown. Check that the whole link was copied.',
+    'link.badCmp': 'The comparison in this link could not be read, so results are compared with current law.',
+    'btn.dlCsv': 'Download decile results (CSV)', 'btn.dlJson': 'Download scenario and results (JSON)', 'btn.print': 'Print or save as PDF', 'btn.dlReport': 'Download report (Markdown)',
+    'dl.done': 'Saved {f}.',
+    'f.pov': '[[poverty|Poverty line]]', 'f.pov.s': 'Compared with disposable income per person',
+    'pov.ill': 'Illustrative: ₹2,000 a month', 'pov.rel': 'Relative: half the median', 'pov.wb300': 'World Bank $3.00 a day (2021 PPP)', 'pov.wb420': 'World Bank $4.20 a day (2021 PPP)',
+    'f.other': 'Include taxes no control changes', 'f.other.s': 'Corporate tax, fuel taxes already in prices, state excise on alcohol, electricity duty (rough shares)',
+    'me.earner1': 'Earner 1', 'me.earner2': 'Earner 2', 'me.sal': 'Salary or pension income', 'me.sal.s': 'Gets the [[std|standard deduction]]; untick for business or professional income',
+    'me.age': 'Age', 'age.u60': 'Below 60', 'age.s60': '60 to 79', 'age.s80': '80 or over',
+    'me.cgLabel': 'Capital gains this year (earner 1)', 'me.stcg': 'Short-term gains on shares and equity funds', 'me.stcg.s': 'Section 111A, taxed at 20%; ₹ a year',
+    'me.ltcgEq': 'Long-term gains on shares and equity funds', 'me.ltcgEq.s': 'Section 112A, 12.5% above ₹1.25 lakh; ₹ a year',
+    'me.ltcgOther': 'Other long-term gains', 'me.ltcgOther.s': 'Property, gold and others, Section 112, 12.5%; ₹ a year',
+    'me.cgNote': 'Approximate: the Section 87A rebate is not set against tax on these gains, surcharge on them is capped at 15%, and marginal relief on surcharge is left out.'
   },
   hi: {
     'app.sub': 'आयकर, जीएसटी और कल्याण योजनाओं में बदलाव करें। देखें किसे लाभ होता है, किसे नुकसान, और सरकार पर कितना खर्च आता है।',
@@ -1081,8 +1355,8 @@ const STR = {
     'f.c80': '[[c80|धारा 80C]] सीमा', 'f.c80.s': '₹ प्रति वर्ष; केवल पुरानी व्यवस्था',
     'f.econ': 'अर्थव्यवस्था की स्थिति', 'f.econ.s': '[[multiplier|गुणक]] का आकार बदलती है',
     'econ.slack': 'अतिरिक्त क्षमता', 'econ.normal': 'सामान्य', 'econ.hot': 'क्षमता से अधिक माँग',
-    'me.ded80c': '[[c80|80C]] बचत, कमाने वाला 1', 'me.ded80c.s': 'पीपीएफ, ईपीएफ, बीमा, ईएलएसएस; ₹ प्रति वर्ष; केवल पुरानी व्यवस्था, 80C सीमा तक',
-    'me.dedOther': 'पुरानी व्यवस्था की अन्य कटौतियाँ, कमाने वाला 1', 'me.dedOther.s': '80D, एनपीएस, एचआरए, गृह ऋण ब्याज; ₹ प्रति वर्ष',
+    'me.ded80c': '[[c80|80C]] बचत', 'me.ded80c.s': 'पीपीएफ, ईपीएफ, बीमा, ईएलएसएस; ₹ प्रति वर्ष; केवल पुरानी व्यवस्था, 80C सीमा तक',
+    'me.dedOther': 'पुरानी व्यवस्था की अन्य कटौतियाँ', 'me.dedOther.s': '80D, एनपीएस, एचआरए, गृह ऋण ब्याज; ₹ प्रति वर्ष',
     'me.k.oldUsed': 'आपके लिए पुरानी व्यवस्था सस्ती है',
     'macro.title': 'पूरी अर्थव्यवस्था पर असर (मोटा अनुमान)',
     'macro.sub': 'प्रकाशित भारतीय गुणकों से निकाले गए पहले वर्ष के असर। इन्हें संकेतक दायरा मानें, पूर्वानुमान नहीं।',
@@ -1096,14 +1370,33 @@ const STR = {
     'live.title': 'नवीनतम आधिकारिक आँकड़े', 'live.sub': 'MoSPI (api.mospi.gov.in) से अपने-आप लिए गए; आखिरी बार {d} को अपडेट। ये संदर्भ के लिए हैं; सिमुलेशन बजट 2025-26 के नियमों पर चलता है।',
     'live.cpi': 'उपभोक्ता मूल्य मुद्रास्फीति', 'live.ur': 'बेरोज़गारी दर', 'live.iip': 'औद्योगिक उत्पादन वृद्धि', 'live.trend': 'पिछले {n} महीने',
     'ch.solve': 'एक हल दिखाएँ', 'ch.solved': 'एक काम करने वाला हल लोड हो गया। एक-एक सेटिंग बदलकर देखें कि लक्ष्य कब टूटता है।',
-    'gloss.title': 'शब्दावली', 'btn.copyReport': 'रिपोर्ट टेक्स्ट के रूप में कॉपी करें', 'report.lang': 'रिपोर्ट अंग्रेज़ी में है ताकि इसे किसी भी पाठक के साथ साझा किया जा सके।'
+    'gloss.title': 'शब्दावली', 'btn.copyReport': 'रिपोर्ट टेक्स्ट के रूप में कॉपी करें', 'report.lang': 'रिपोर्ट अंग्रेज़ी में है ताकि इसे किसी भी पाठक के साथ साझा किया जा सके।',
+    'kpi.rangeCh': 'बदलाव का दायरा {a} से {b}', 'pp': 'प्रतिशत अंक', 'kpi.povLine': 'रेखा: प्रति व्यक्ति प्रति माह {v}',
+    'kpi.sellersPay': 'इसमें से {v} विक्रेता चुकाते हैं, खरीदार नहीं', 'kpi.sellersKeep': 'विक्रेता कीमतें घटाने के बजाय कर कटौती के {v} अपने पास रखते हैं',
+    'legend.other': 'वे कर जिन्हें कोई सेटिंग नहीं बदलती',
+    'ch.st.pov': 'गरीबी {a} → {b}; बजट {c}', 'ch.st.prog': 'दशमक 1 {a}, दशमक 10 {b}; बजट {c}', 'ch.st.raise': 'बजट {c}; दशमक 1–5 में सबसे अधिक नुकसान {a}',
+    'ch.st.gini': 'गिनी {a} → {b}; बजट {c}', 'ch.st.rural': 'दशमक 1–3 {a}; बजट {c}',
+    'cmp.shared': 'लिंक से मिली तुलना',
+    'link.bad': 'यह लिंक पढ़ा नहीं जा सका, इसलिए एक डिफ़ॉल्ट परिदृश्य दिखाया गया है। जाँचें कि पूरा लिंक कॉपी हुआ था।',
+    'link.badCmp': 'इस लिंक की तुलना पढ़ी नहीं जा सकी, इसलिए परिणाम वर्तमान कानून से तुलना करते हैं।',
+    'btn.dlCsv': 'दशमक परिणाम डाउनलोड करें (CSV)', 'btn.dlJson': 'परिदृश्य और परिणाम डाउनलोड करें (JSON)', 'btn.print': 'प्रिंट करें या PDF में सहेजें', 'btn.dlReport': 'रिपोर्ट डाउनलोड करें (Markdown)',
+    'dl.done': '{f} सहेजा गया।',
+    'f.pov': '[[poverty|गरीबी रेखा]]', 'f.pov.s': 'प्रति व्यक्ति प्रयोज्य आय से तुलना',
+    'pov.ill': 'उदाहरण: ₹2,000 प्रति माह', 'pov.rel': 'सापेक्ष: माध्यिका का आधा', 'pov.wb300': 'विश्व बैंक $3.00 प्रति दिन (2021 पीपीपी)', 'pov.wb420': 'विश्व बैंक $4.20 प्रति दिन (2021 पीपीपी)',
+    'f.other': 'वे कर भी जोड़ें जिन्हें कोई सेटिंग नहीं बदलती', 'f.other.s': 'कंपनी कर, कीमतों में पहले से शामिल ईंधन कर, शराब पर राज्य उत्पाद शुल्क, बिजली शुल्क (मोटे अनुमान)',
+    'me.earner1': 'कमाने वाला 1', 'me.earner2': 'कमाने वाला 2', 'me.sal': 'वेतन या पेंशन की आय', 'me.sal.s': '[[std|मानक कटौती]] मिलती है; व्यापार या पेशे की आय हो तो हटाएँ',
+    'me.age': 'आयु', 'age.u60': '60 से कम', 'age.s60': '60 से 79', 'age.s80': '80 या अधिक',
+    'me.cgLabel': 'इस वर्ष पूँजीगत लाभ (कमाने वाला 1)', 'me.stcg': 'शेयर और इक्विटी फंड पर अल्पकालिक लाभ', 'me.stcg.s': 'धारा 111A, 20% कर; ₹ प्रति वर्ष',
+    'me.ltcgEq': 'शेयर और इक्विटी फंड पर दीर्घकालिक लाभ', 'me.ltcgEq.s': 'धारा 112A, ₹1.25 लाख से ऊपर 12.5%; ₹ प्रति वर्ष',
+    'me.ltcgOther': 'अन्य दीर्घकालिक लाभ', 'me.ltcgOther.s': 'मकान, सोना आदि, धारा 112, 12.5%; ₹ प्रति वर्ष',
+    'me.cgNote': 'अनुमानित: इन लाभों पर कर के सामने धारा 87A की छूट नहीं ली जाती, इन पर अधिभार 15% तक सीमित है, और अधिभार पर सीमांत राहत नहीं जोड़ी गई है।'
   }
 };
 const GLOSS = {
   decile: { en: ['Decile', 'One tenth of households, ranked by income per person. Decile 1 is the poorest 10%, decile 10 the richest 10%.'], hi: ['दशमक', 'प्रति व्यक्ति आय के क्रम में परिवारों का दसवाँ हिस्सा। दशमक 1 सबसे गरीब 10% और दशमक 10 सबसे अमीर 10% है।'] },
   gini: { en: ['Gini coefficient', 'A measure of inequality from 0 (everyone has the same income) to 1 (one person has everything). Lower means more equal.'], hi: ['गिनी गुणांक', 'असमानता का माप, 0 (सबकी आय समान) से 1 (सब कुछ एक व्यक्ति के पास) तक। कम मान का अर्थ अधिक समानता।'] },
   lorenz: { en: ['Lorenz curve', 'A line showing what share of total income the poorest X% of people hold. The diagonal is perfect equality.'], hi: ['लॉरेंज वक्र', 'यह रेखा दिखाती है कि सबसे गरीब X% लोगों के पास कुल आय का कितना हिस्सा है। विकर्ण पूर्ण समानता है।'] },
-  poverty: { en: ['Poverty line', 'Here, disposable income below ₹2,000 per person per month. It is an illustrative line, not an official one.'], hi: ['गरीबी रेखा', 'यहाँ, प्रति व्यक्ति प्रति माह ₹2,000 से कम प्रयोज्य आय। यह उदाहरण के लिए है, आधिकारिक नहीं।'] },
+  poverty: { en: ['Poverty line', 'Here, disposable income per person below a line you choose under Assumptions: ₹2,000 a month by default (illustrative, not official), half the median, or a World Bank international line converted to rupees.'], hi: ['गरीबी रेखा', 'यहाँ, प्रति व्यक्ति प्रयोज्य आय उस रेखा से कम जो आप मान्यताओं में चुनते हैं: डिफ़ॉल्ट रूप से ₹2,000 प्रति माह (उदाहरण के लिए, आधिकारिक नहीं), माध्यिका का आधा, या रुपये में बदली गई विश्व बैंक की अंतरराष्ट्रीय रेखा।'] },
   disp: { en: ['Disposable income', 'Income after income tax, GST and fuel taxes, plus cash transfers and benefits such as free grain.'], hi: ['प्रयोज्य आय', 'आयकर, जीएसटी और ईंधन कर के बाद की आय, साथ में नकद हस्तांतरण और मुफ्त अनाज जैसे लाभ।'] },
   rebate: { en: ['Section 87A rebate', 'A tax rebate that makes income tax zero up to a limit (₹12 lakh of taxable income in 2025-26), with marginal relief just above it.'], hi: ['धारा 87A छूट', 'एक छूट जो एक सीमा तक (2025-26 में ₹12 लाख कर योग्य आय) आयकर को शून्य कर देती है, और उससे थोड़ा ऊपर सीमांत राहत देती है।'] },
   std: { en: ['Standard deduction', 'A fixed amount salaried people subtract from income before tax is worked out (₹75,000 in the new regime).'], hi: ['मानक कटौती', 'वेतनभोगी लोग कर गणना से पहले आय से घटाने वाली एक निश्चित राशि (नई व्यवस्था में ₹75,000)।'] },
@@ -1146,7 +1439,8 @@ const CURRENT_LAW = {
   kisan: 6000,
   old: { allowed: true, cap80C: 150000 }
 };
-const DEFAULT_ASSUME = { pass: 100, elastic: false, econ: 'normal' };
+// pov: poverty line (MODEL.POVERTY_LINES); other: include taxes that no control changes.
+const DEFAULT_ASSUME = { pass: 100, elastic: false, econ: 'normal', pov: 'ill', other: false };
 
 // Economy-wide effects: published Indian estimates (see data/macro_parameters.md). [central, low, high]
 const MACRO = {
@@ -1276,7 +1570,7 @@ function renderControls() {
     const upto = isLast ? `<span style="width:70px;display:inline-block;text-align:right;color:var(--muted)">${esc(t('slab.above'))}</span>`
       : `<input type="number" id="slab-upto-${i}" data-i="${i}" data-k="upto" min="0" step="1" value="${s.upto / L}" aria-label="Slab ${i + 1} upper limit in lakh">`;
     const del = slabs.length > 2 && !isLast ? `<button type="button" class="x" data-del="${i}" aria-label="Remove slab ${i + 1}">×</button>` : '<span style="width:24px"></span>';
-    return `<div class="slab"><span>${fmtIN(from, 2).replace(/\.00$/, '')} ${esc(t('slab.to'))}</span>${upto}<input type="number" id="slab-rate-${i}" data-i="${i}" data-k="rate" min="0" max="60" step="1" value="${s.rate}" aria-label="Slab ${i + 1} rate in percent"><span style="display:flex;align-items:center;gap:2px">%${del}</span></div>`;
+    return `<div class="slab"><span id="slab-from-${i}">${fmtIN(from, 2).replace(/\.00$/, '')} ${esc(t('slab.to'))}</span>${upto}<input type="number" id="slab-rate-${i}" data-i="${i}" data-k="rate" min="0" max="60" step="1" value="${s.rate}" aria-label="Slab ${i + 1} rate in percent"><span style="display:flex;align-items:center;gap:2px">%${del}</span></div>`;
   }).join('');
   $('gst').innerHTML = MODEL.CATS.map(c =>
     `<div class="field"><label for="gst-${c.id}">${esc(t('cat.' + c.id))}<small>${esc(t('gst.now', { r: CURRENT_LAW.gst[c.id] }))}</small></label><select id="gst-${c.id}" data-cat="${c.id}">${GST_OPTIONS.map(o => `<option value="${o}"${o === params.gst[c.id] ? ' selected' : ''}>${o}%</option>`).join('')}</select></div>`).join('');
@@ -1294,6 +1588,8 @@ function renderControls() {
   $('old-allowed').checked = !!params.old.allowed;
   $('cap80c').value = params.old.cap80C;
   $('econ').innerHTML = ['slack', 'normal', 'hot'].map(k => `<option value="${k}"${k === assume.econ ? ' selected' : ''}>${esc(t('econ.' + k))}</option>`).join('');
+  $('pov').innerHTML = Object.keys(MODEL.POVERTY_LINES).map(k => `<option value="${k}"${k === (assume.pov || 'ill') ? ' selected' : ''}>${esc(t('pov.' + k))}</option>`).join('');
+  $('other').checked = !!assume.other;
 }
 function renderCmp() {
   $('cmp').innerHTML = cmpOptions().map(o => `<option value="${o.id}"${o.id === cmpId ? ' selected' : ''}>${esc(o.name)}</option>`).join('');
@@ -1306,67 +1602,108 @@ function markCustom() { activePreset = matchPreset(params); renderPresets(); }
 function kpi(labelKey, value, detail, cls, range) {
   return `<div class="kpi"><div class="k">${tr(labelKey)}</div><div class="v ${cls || ''}">${value}</div><div class="d">${detail}</div>${range ? `<div class="rng">${range}</div>` : ''}</div>`;
 }
+// When less than all of a GST or fuel-tax change reaches prices, sellers bear (or keep) the rest.
+function sellersText(r) {
+  const s = r.sellers;
+  if (!(Math.abs(s) >= 1)) return '';
+  return t(s > 0 ? 'kpi.sellersPay' : 'kpi.sellersKeep', { v: crore(s) });
+}
 function renderKPIs(r) {
   const net = r.revenue.net;
   const same = t('kpi.same', { c: cmpLower() });
-  const revDetail = Math.abs(net) < 1 ? same : (net > 0 ? t('kpi.more') : t('kpi.cost'));
+  const revDetail = (Math.abs(net) < 1 ? same : (net > 0 ? t('kpi.more') : t('kpi.cost'))) + (sellersText(r) ? '<br>' + esc(sellersText(r)) : '');
   const g = r.gini, p = r.poverty, c = cmpCap();
   const rg = ranges && Math.abs(net) >= 1 ? t('kpi.range', { a: signedCrore(ranges.net[0]), b: signedCrore(ranges.net[1]) }) : '';
-  const rgG = ranges && Math.abs(g.next - g.base) >= 0.0005 ? t('kpi.range', { a: ranges.gini[0].toFixed(3), b: ranges.gini[1].toFixed(3) }) : '';
-  const rgP = ranges && Math.abs(p.next - p.base) >= 0.0005 ? t('kpi.range', { a: fmtIN(ranges.pov[0] * 100, 1) + '%', b: fmtIN(ranges.pov[1] * 100, 1) + '%' }) : '';
+  // Gini and poverty ranges are ranges of the change, which is what the policy does; the level itself
+  // differs between alternative populations for reasons unrelated to the policy.
+  const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(3);
+  const rgG = ranges && Math.abs(g.next - g.base) >= 0.0005 ? t('kpi.rangeCh', { a: sg(ranges.gini[0]), b: sg(ranges.gini[1]) }) : '';
+  const rgP = ranges && Math.abs(p.next - p.base) >= 0.0005 ? t('kpi.rangeCh', { a: signed(ranges.pov[0] * 100, 1) + ' ' + t('pp'), b: signed(ranges.pov[1] * 100, 1) + ' ' + t('pp') }) : '';
   $('kpis').innerHTML =
     kpi('kpi.budget', Math.abs(net) < 1 ? t('kpi.nochange') : signedCrore(net), revDetail, net > 0.5 ? 'pos' : net < -0.5 ? 'neg' : '', rg) +
     kpi('kpi.better', fmtIN(r.gainShare * 100, 1) + '%', t('kpi.worse', { v: fmtIN(r.loseShare * 100, 1) }), '') +
     kpi('kpi.gini', g.next.toFixed(3), esc(c) + ' ' + g.base.toFixed(3), g.next < g.base - 0.0005 ? 'pos' : g.next > g.base + 0.0005 ? 'neg' : '', rgG) +
-    kpi('kpi.pov', fmtIN(p.next * 100, 1) + '%', esc(c) + ' ' + fmtIN(p.base * 100, 1) + '%', p.next < p.base - 0.0005 ? 'pos' : p.next > p.base + 0.0005 ? 'neg' : '', rgP);
+    kpi('kpi.pov', fmtIN(p.next * 100, 1) + '%', esc(c) + ' ' + fmtIN(p.base * 100, 1) + '%<br>' + esc(t('kpi.povLine', { v: '₹' + fmtIN(r.povertyLine) })),p.next < p.base - 0.0005 ? 'pos' : p.next > p.base + 0.0005 ? 'neg' : '', rgP);
 }
-function niceMax(v) {
-  if (v <= 0) return 1;
-  for (const s of [0.5, 1, 2, 2.5, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100]) if (v <= s) return s;
-  return Math.ceil(v / 50) * 50;
+// Axis scale with round tick values: the largest tick covers v, in at most five steps.
+function niceScale(v) {
+  v = Math.max(v, 1e-9);
+  for (const s of [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500]) {
+    const n = Math.ceil(v / s - 1e-9);
+    if (n <= 5) return { max: Math.max(1, n) * s, step: s };
+  }
+  return { max: Math.ceil(v / 1000) * 1000, step: 1000 };
 }
-function decileSvg(r) {
-  const d = r.deciles;
-  const W = 720, H = 300, x0 = 54, x1 = W - 12, y0 = 20, y1 = H - 40;
+const decimalsOf = step => step >= 1 ? 0 : step >= 0.1 ? (Math.round(step * 10) === step * 10 ? 1 : 2) : 2;
+// Charts are drawn at the width they will be shown at (within limits), so their text stays at about its set
+// size on a phone instead of being scaled down with the whole picture.
+function chartWidth(id, min, max) {
+  const el = $(id), w = el ? el.clientWidth : 0;
+  return Math.round(Math.min(max, Math.max(min, w || max)));
+}
+// rng: optional [low, high] change in % for each decile (uncertainty ensemble), drawn as whiskers.
+function decileSvg(r, W = 720, rng = null) {
+  const d = r.deciles, narrow = W < 560;
+  const H = narrow ? 260 : 300, x0 = narrow ? 42 : 54, x1 = W - 8, y0 = 22, y1 = H - 40;
   const vals = d.map(x => x.changePct);
-  const maxAbs = niceMax(Math.max(0.1, ...vals.map(Math.abs)));
-  const hasNeg = vals.some(v => v < -0.005), hasPos = vals.some(v => v > 0.005);
-  const lo = hasNeg ? -maxAbs : 0, hi = hasPos || !hasNeg ? maxAbs : 0;
+  const ext = vals.concat(rng ? rng.flat() : []);
+  const sc = niceScale(Math.max(0.1, ...ext.map(Math.abs)));
+  const hasNeg = ext.some(v => v < -0.005), hasPos = ext.some(v => v > 0.005);
+  const lo = hasNeg ? -sc.max : 0, hi = hasPos || !hasNeg ? sc.max : 0;
   const ys = v => y0 + (hi - v) / (hi - lo) * (y1 - y0);
-  const band = (x1 - x0) / 10, bw = band * 0.62;
+  const band = (x1 - x0) / 10, bw = band * 0.62, fs = narrow ? 10 : 11, dp = decimalsOf(sc.step);
   let ticks = '';
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
-    ticks += `<line x1="${x0}" x2="${x1}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="${x0 - 8}" y="${ys(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${signed(v, Number.isInteger(Math.round(v * 100) / 100) ? 0 : 1)}%</text>`;
+  for (let v = lo; v <= hi + 1e-9; v += sc.step) {
+    ticks += `<line x1="${x0}" x2="${x1}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="${x0 - 6}" y="${ys(v) + 4}" text-anchor="end" font-size="${fs}" fill="var(--muted)">${signed(v, dp)}%</text>`;
   }
   const bars = d.map((x, i) => {
-    const v = x.changePct, cx = x0 + band * i + (band - bw) / 2;
+    const v = x.changePct, cx = x0 + band * i + (band - bw) / 2, mid = cx + bw / 2;
     const yTop = ys(Math.max(0, v)), yBot = ys(Math.min(0, v));
     const h = Math.max(Math.abs(v) > 0.0005 ? 1 : 0, yBot - yTop);
-    const ly = v >= 0 ? yTop - 6 : yBot + 14;
-    return `<rect class="bar" x="${cx}" y="${yTop}" width="${bw}" height="${h}" fill="${v >= 0 ? 'var(--gain)' : 'var(--loss)'}" rx="2"><title>${esc(t('tbl.decile'))} ${x.decile}: ${signed(v, 2)}% (${money(x.changeRs)})</title></rect>` +
-      `<text x="${cx + bw / 2}" y="${ly}" text-anchor="middle" font-size="11" fill="var(--ink)">${signed(v, Math.abs(v) < 10 ? 2 : 1)}</text>` +
-      `<text x="${cx + bw / 2}" y="${H - 20}" text-anchor="middle" font-size="11" fill="var(--muted)">${x.decile}</text>`;
+    let whisk = '', top = yTop, bot = yBot;
+    if (rng && rng[i] && Math.abs(rng[i][1] - rng[i][0]) > 0.005) {
+      const a = ys(rng[i][1]), b = ys(rng[i][0]);
+      whisk = `<g stroke="var(--ink)" stroke-opacity=".6" stroke-width="1.2"><line x1="${mid}" x2="${mid}" y1="${a}" y2="${b}"/><line x1="${mid - 4}" x2="${mid + 4}" y1="${a}" y2="${a}"/><line x1="${mid - 4}" x2="${mid + 4}" y1="${b}" y2="${b}"/></g>`;
+      top = Math.min(top, a); bot = Math.max(bot, b);
+    }
+    const ly = v >= 0 ? top - 6 : bot + 13;
+    // On a narrow chart the value labels are at most four characters (+0.7, +22) so neighbours do not overlap.
+    const label = signed(v, narrow ? (Math.abs(v) < 0.95 ? 1 : 0) : (Math.abs(v) < 10 ? 2 : 1));
+    return `<rect class="bar" x="${cx}" y="${yTop}" width="${bw}" height="${h}" fill="${v >= 0 ? 'var(--gain)' : 'var(--loss)'}" rx="2"><title>${esc(t('tbl.decile'))} ${x.decile}: ${signed(v, 2)}% (${money(x.changeRs)})${rng && rng[i] ? ' · ' + esc(t('kpi.range', { a: signed(rng[i][0], 2) + '%', b: signed(rng[i][1], 2) + '%' })) : ''}</title></rect>` + whisk +
+      `<text x="${mid}" y="${ly}" text-anchor="middle" font-size="${narrow ? 9.5 : 11}" fill="var(--ink)">${label}</text>` +
+      `<text x="${mid}" y="${H - 20}" text-anchor="middle" font-size="${fs}" fill="var(--muted)">${x.decile}</text>`;
   }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('chart.dec.aria', { vals: d.map(x => x.decile + ': ' + signed(x.changePct, 2) + '%').join(', ') }))}">${ticks}<line x1="${x0}" x2="${x1}" y1="${ys(0)}" y2="${ys(0)}" stroke="var(--ink)" stroke-opacity=".5"/>${bars}<text x="${(x0 + x1) / 2}" y="${H - 3}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(t('chart.dec.x'))}</text></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('chart.dec.aria', { vals: d.map(x => x.decile + ': ' + signed(x.changePct, 2) + '%').join(', ') }))}">${ticks}<line x1="${x0}" x2="${x1}" y1="${ys(0)}" y2="${ys(0)}" stroke="var(--ink)" stroke-opacity=".5"/>${bars}<text x="${(x0 + x1) / 2}" y="${H - 3}" text-anchor="middle" font-size="${fs}" fill="var(--muted)">${esc(t('chart.dec.x'))}</text></svg>`;
 }
+function renderDecileChart() {
+  if (!last) return;
+  $('dec-chart').innerHTML = decileSvg(last, chartWidth('dec-chart', 260, 720), ranges && ranges.dec);
+}
+// GST and fuel-tax burden can be negative (a large fuel-tax cut), so the scale includes values below zero.
 function renderBurdenChart(r) {
   const d = r.deciles;
-  const W = 460, H = 280, x0 = 40, x1 = W - 8, y0 = 14, y1 = H - 36;
-  const maxV = niceMax(Math.max(...d.map(x => Math.max(x.itPct + x.gstPct, x.baseBurdenPct))) * 1.05);
-  const ys = v => y1 - v / maxV * (y1 - y0);
-  const band = (x1 - x0) / 10, bw = band * 0.6;
+  const W = chartWidth('burden-chart', 260, 460), narrow = W < 400;
+  const H = 280, x0 = 40, x1 = W - 8, y0 = 14, y1 = H - 36;
+  const top = Math.max(...d.map(x => Math.max(Math.max(0, x.gstPct) + x.itPct + (x.otherPct || 0), x.baseBurdenPct)));
+  const bottom = Math.min(0, ...d.map(x => Math.min(x.gstPct, x.baseBurdenPct)));
+  const scTop = niceScale(top * 1.05), step = scTop.step;
+  const lo = bottom < 0 ? -Math.ceil(-bottom / step - 1e-9) * step : 0, hi = scTop.max;
+  const ys = v => y1 - (v - lo) / (hi - lo) * (y1 - y0);
+  const band = (x1 - x0) / 10, bw = band * 0.6, fs = narrow ? 10 : 10.5, dp = decimalsOf(step);
   let grid = '';
-  for (let k = 0; k <= 4; k++) { const v = maxV * k / 4; grid += `<line x1="${x0}" x2="${x1}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="${x0 - 6}" y="${ys(v) + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${fmtIN(v, maxV < 10 ? 1 : 0)}%</text>`; }
+  for (let v = lo; v <= hi + 1e-9; v += step) grid += `<line x1="${x0}" x2="${x1}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="${x0 - 6}" y="${ys(v) + 4}" text-anchor="end" font-size="${fs}" fill="var(--muted)">${fmtIN(v, dp)}%</text>`;
+  const dl = esc(t('tbl.decile'));
   const bars = d.map((x, i) => {
-    const cx = x0 + band * i + (band - bw) / 2;
-    const gTop = ys(x.gstPct), iTop = ys(x.gstPct + x.itPct);
-    return `<rect x="${cx}" y="${gTop}" width="${bw}" height="${Math.max(0, y1 - gTop)}" fill="var(--accent)" fill-opacity=".85"><title>Decile ${x.decile}: ${esc(t('legend.gst'))} ${fmtIN(x.gstPct, 1)}%</title></rect>` +
-      `<rect x="${cx}" y="${iTop}" width="${bw}" height="${Math.max(0, gTop - iTop)}" fill="var(--tax)"><title>Decile ${x.decile}: ${esc(t('legend.it'))} ${fmtIN(x.itPct, 1)}%</title></rect>` +
-      `<line x1="${cx - 3}" x2="${cx + bw + 3}" y1="${ys(x.baseBurdenPct)}" y2="${ys(x.baseBurdenPct)}" stroke="var(--ink)" stroke-width="2"><title>Decile ${x.decile}: ${esc(cmpLower())} ${fmtIN(x.baseBurdenPct, 1)}%</title></line>` +
-      `<text x="${cx + bw / 2}" y="${H - 18}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${x.decile}</text>`;
+    const cx = x0 + band * i + (band - bw) / 2, g = x.gstPct, base = Math.max(0, g);
+    const gA = ys(Math.max(0, g)), gB = ys(Math.min(0, g)), iTop = ys(base + x.itPct), oTop = ys(base + x.itPct + (x.otherPct || 0));
+    return `<rect x="${cx}" y="${gA}" width="${bw}" height="${Math.max(0, gB - gA)}" fill="var(--accent)" fill-opacity=".85"><title>${dl} ${x.decile}: ${esc(t('legend.gst'))} ${fmtIN(g, 1)}%</title></rect>` +
+      `<rect x="${cx}" y="${iTop}" width="${bw}" height="${Math.max(0, ys(base) - iTop)}" fill="var(--tax)"><title>${dl} ${x.decile}: ${esc(t('legend.it'))} ${fmtIN(x.itPct, 1)}%</title></rect>` +
+      (x.otherPct ? `<rect x="${cx}" y="${oTop}" width="${bw}" height="${Math.max(0, iTop - oTop)}" fill="var(--base)"><title>${dl} ${x.decile}: ${esc(t('legend.other'))} ${fmtIN(x.otherPct, 1)}%</title></rect>` : '') +
+      `<line x1="${cx - 3}" x2="${cx + bw + 3}" y1="${ys(x.baseBurdenPct)}" y2="${ys(x.baseBurdenPct)}" stroke="var(--ink)" stroke-width="2"><title>${dl} ${x.decile}: ${esc(cmpLower())} ${fmtIN(x.baseBurdenPct, 1)}%</title></line>` +
+      `<text x="${cx + bw / 2}" y="${H - 18}" text-anchor="middle" font-size="${fs}" fill="var(--muted)">${x.decile}</text>`;
   }).join('');
-  $('burden-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('chart.burden.t'))}">${grid}${bars}<text x="${(x0 + x1) / 2}" y="${H - 2}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(t('chart.burden.x'))}</text></svg>`;
+  const zero = lo < 0 ? `<line x1="${x0}" x2="${x1}" y1="${ys(0)}" y2="${ys(0)}" stroke="var(--ink)" stroke-opacity=".5"/>` : '';
+  $('burden-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('chart.burden.t'))}">${grid}${zero}${bars}<text x="${(x0 + x1) / 2}" y="${H - 2}" text-anchor="middle" font-size="${fs}" fill="var(--muted)">${esc(t('chart.burden.x'))}</text></svg>`;
 }
 function renderLorenz(r) {
   const W = 360, H = 300, x0 = 40, x1 = W - 14, y0 = 12, y1 = H - 36;
@@ -1384,7 +1721,9 @@ function renderLorenz(r) {
 function renderLabels() {
   $('dec-sub').innerHTML = tr('chart.dec.s', { c: esc(cmpLower()) });
   $('burden-sub').innerHTML = tr('chart.burden.s', { c: esc(cmpLower()) });
-  $('burden-legend').innerHTML = `<span><i style="background:var(--tax)"></i>${esc(t('legend.it'))}</span><span><i style="background:var(--accent)"></i>${esc(t('legend.gst'))}</span><span><i style="background:var(--ink)"></i>${esc(t('legend.total', { c: cmpCap() }))}</span>`;
+  $('burden-legend').innerHTML = `<span><i style="background:var(--tax)"></i>${esc(t('legend.it'))}</span><span><i style="background:var(--accent)"></i>${esc(t('legend.gst'))}</span>` +
+    (assume.other ? `<span><i style="background:var(--base)"></i>${esc(t('legend.other'))}</span>` : '') +
+    `<span><i style="background:var(--ink)"></i>${esc(t('legend.total', { c: cmpCap() }))}</span>`;
   $('lorenz-legend').innerHTML = `<span><i style="background:var(--base)"></i>${esc(cmpCap())}</span><span><i style="background:var(--accent)"></i>${esc(t('legend.yours'))}</span>`;
 }
 function renderLearn(r) {
@@ -1448,7 +1787,7 @@ function incomeChecks(pop) {
     const g = h.income * f, w = h.w * pop.weight;
     if (g > 1e7) over1 += w;
     if (g > 5e7) over5 += w;
-    if (MODEL.earnerTax(g, h.ded[i], fyP).tax > 0) payers += w;
+    if (MODEL.earnerTax(g, h.ded[i], fyP, h.sal && !h.sal[i] ? { salaried: false } : undefined).tax > 0) payers += w;
   });
   const pp = pop.hh.map(h => ({ y: h.income / h.size, w: h.size * h.w, inc: h.income * h.w })).sort((a, b) => a.y - b.y);
   const totW = pp.reduce((a, x) => a + x.w, 0), totY = pp.reduce((a, x) => a + x.inc, 0);
@@ -1553,16 +1892,30 @@ fetch('data/live.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
 // The 16 alternative runs take about half a second, so they run one at a time between frames and a newer
 // recompute cancels an unfinished batch.
 let rangeTimer = null, rangeJob = 0;
+// Behavioural doubt in the ensemble: alternative run i also uses pass-through between ASSUME_RANGES.pass
+// times your setting and your setting (Indian evidence finds GST cuts reach prices only partly: about 53%,
+// Bachas, Bhering & Ghosh 2026), and in about half the runs people buy less when prices rise even if you
+// turned that off. Your own settings are always the central result.
+const ASSUME_RANGES = { pass: [0.5, 1] };
+function altAssume(a, i) {
+  const o = clone(a), u = halton(i + 1, 13), lo = ASSUME_RANGES.pass[0], hi = ASSUME_RANGES.pass[1];
+  o.pass = a.pass * (lo + (hi - lo) * u);
+  if (a.passCut != null) o.passCut = a.passCut * (lo + (hi - lo) * u);
+  if (a.passRise != null) o.passRise = a.passRise * (lo + (hi - lo) * u);
+  o.elastic = a.elastic || halton(i + 1, 17) >= 0.5;
+  return o;
+}
 function computeRanges() {
   const job = ++rangeJob, b = cmpParams(), p = clone(params), a = clone(assume), base = last, res = [base];
   let i = 0;
   const step = () => {
     if (job !== rangeJob) return;
-    res.push(MODEL.run(altPop(i++), b, p, CURRENT_LAW.gst, a));
+    res.push(MODEL.run(altPop(i), b, p, CURRENT_LAW.gst, altAssume(a, i))); i++;
     if (i < ALT_OPTS.length) { rangeTimer = setTimeout(step, 0); return; }
     const mm = f => [Math.min(...res.map(f)), Math.max(...res.map(f))];
-    ranges = { net: mm(x => x.revenue.net), gini: mm(x => x.gini.next), pov: mm(x => x.poverty.next) };
-    renderKPIs(last);
+    ranges = { net: mm(x => x.revenue.net), gini: mm(x => x.gini.next - x.gini.base), pov: mm(x => x.poverty.next - x.poverty.base),
+      dec: base.deciles.map((_, k) => mm(x => x.deciles[k].changePct)) };
+    renderKPIs(last); renderDecileChart();
     if (view === 'report') renderReport();
   };
   step();
@@ -1571,7 +1924,7 @@ function recompute() {
   last = MODEL.run(POP, cmpParams(), params, CURRENT_LAW.gst, assume);
   ranges = null;
   renderCmp(); renderLabels();
-  renderKPIs(last); $('dec-chart').innerHTML = decileSvg(last); renderBurdenChart(last); renderLorenz(last); renderLearn(last); renderTable(last);
+  renderKPIs(last); renderDecileChart(); renderBurdenChart(last); renderLorenz(last); renderLearn(last); renderTable(last);
   renderMacro();
   if (mode !== 'student') renderValidation();
   renderMe();
@@ -1585,25 +1938,29 @@ function recompute() {
 // ---------- Sharing: scenario <-> code (letters, digits, hyphens) ----------
 // Model version. Raise MODEL_VERSION_NUM whenever a change moves results for the same settings, and record
 // it in CHANGELOG.md. Share codes (b4) carry it, so a link made with an older model shows a notice.
-const MODEL_VERSION = '0.6', MODEL_VERSION_NUM = 6;
+const MODEL_VERSION = '0.7', MODEL_VERSION_NUM = 7;
 function encodeScenario(p, a) {
   a = a || assume;
   const n = p.tax.slabs.length;
-  const tk = ['b4', Math.round(p.tax.stdDeduction), Math.round(p.tax.rebateLimit), n];
+  const tk = ['b5', Math.round(p.tax.stdDeduction), Math.round(p.tax.rebateLimit), n];
   p.tax.slabs.forEach((s, i) => { if (i < n - 1) tk.push(Math.round(s.upto)); tk.push(Math.round(s.rate * 10)); });
   MODEL.CATS.forEach(c => tk.push(Math.round(p.gst[c.id] * 10)));
   tk.push(Math.round(p.transfer.amount), p.transfer.coverage === 'none' ? 'n' : p.transfer.coverage);
   tk.push(p.tax.surcharge ? 1 : 0, Math.round((p.fuel + 100) * 10), Math.round(p.pds.kg * 10), p.pds.coverage === 'none' ? 'n' : p.pds.coverage,
     Math.round(p.mgnrega.wage), Math.round(p.mgnrega.days), Math.round(p.kisan), Math.round(a.pass), a.elastic ? 1 : 0);
   tk.push(p.old.allowed ? 1 : 0, Math.round(p.old.cap80C), ({ slack: 's', normal: 'm', hot: 'h' })[a.econ || 'normal']);
+  tk.push(POV_CODE[a.pov || 'ill'] || 'i', a.other ? 1 : 0); // from b5
   tk.push(MODEL_VERSION_NUM);
   return tk.join('-');
 }
+// One letter per poverty line in share codes.
+const POV_CODE = { ill: 'i', rel: 'r', wb300: 'w', wb420: 'x' };
+const POV_FROM = Object.fromEntries(Object.entries(POV_CODE).map(([k, v]) => [v, k]));
 function decodeScenario(code) {
   if (!code) return null;
   const tk = String(code).trim().replace(/^#/, '').split('-');
   const ver = tk[0];
-  if (!['b1', 'b2', 'b3', 'b4'].includes(ver)) return null;
+  if (!['b1', 'b2', 'b3', 'b4', 'b5'].includes(ver)) return null;
   const num = x => { if (!/^\d{1,10}$/.test(x || '')) throw new Error('bad'); return Number(x); };
   const cov = x => { const c = x === 'n' ? 'none' : x; if (!COVS.includes(c)) throw new Error('bad'); return c; };
   try {
@@ -1631,17 +1988,22 @@ function decodeScenario(code) {
       const wage = num(tk[i++]), days = num(tk[i++]), kisan = num(tk[i++]), pass = num(tk[i++]), el = num(tk[i++]);
       if (sur > 1 || fuel > 100 || fuel < -50 || kg > 50 || wage > 5000 || days > 365 || kisan > 1e6 || pass > 100 || el > 1) return null;
       p.tax.surcharge = sur === 1; p.fuel = fuel; p.pds = { kg, coverage: pcov }; p.mgnrega = { wage, days }; p.kisan = kisan;
-      a = { pass, elastic: el === 1, econ: 'normal' };
+      a = Object.assign(clone(DEFAULT_ASSUME), { pass, elastic: el === 1 });
     }
-    if (ver === 'b3' || ver === 'b4') {
+    if (ver === 'b3' || ver === 'b4' || ver === 'b5') {
       const oa = num(tk[i++]), cap = num(tk[i++]), ec = ({ s: 'slack', m: 'normal', h: 'hot' })[tk[i++]];
       if (oa > 1 || cap > 1e6 || !ec) return null;
       p.old = { allowed: oa === 1, cap80C: cap }; a.econ = ec;
     } else {
       p.old.allowed = false; // b1/b2 links were made before the old regime was modelled; keep their meaning
     }
+    if (ver === 'b5') {
+      const pov = POV_FROM[tk[i++]], ot = num(tk[i++]);
+      if (!pov || !MODEL.POVERTY_LINES[pov] || ot > 1) return null;
+      a.pov = pov; a.other = ot === 1;
+    }
     // b1–b3 codes were made with model version 0.5 or earlier.
-    const modelVersion = ver === 'b4' ? num(tk[i++]) : 5;
+    const modelVersion = ver === 'b4' || ver === 'b5' ? num(tk[i++]) : 5;
     if (modelVersion > 999) return null;
     if (i !== tk.length) return null;
     // A code that matches a preset loads the preset itself, which can hold detail the code does not carry.
@@ -1655,28 +2017,59 @@ function matchPreset(p) {
   return m ? m.id : 'custom';
 }
 function readHash() { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } }
+// A share code is the scenario code, then, if the comparison is not current law, a dot and the comparison:
+// a ready-made scenario's id (".fy25") or a pinned scenario's own code (".b4-…").
+function shareCode() {
+  const main = encodeScenario(params);
+  if (cmpId === 'pinned' && pinned) return main + '.' + encodeScenario(pinned.params, assume);
+  return cmpId && cmpId !== 'current' && PRESETS.some(p => p.id === cmpId) ? main + '.' + cmpId : main;
+}
+function decodeShare(code) {
+  const str = String(code || '').trim().replace(/^#/, ''), dot = str.indexOf('.');
+  const s = decodeScenario(dot < 0 ? str : str.slice(0, dot));
+  if (!s) return null;
+  s.cmp = { id: 'current' };
+  if (dot >= 0) {
+    const c = str.slice(dot + 1);
+    if (PRESETS.some(p => p.id === c)) s.cmp = { id: c };
+    else { const pc = decodeScenario(c); s.cmp = pc ? { id: 'pinned', params: pc.params } : { id: 'current', bad: true }; }
+  }
+  return s;
+}
 let hashTimer = null;
 function scheduleHash() {
-  const code = encodeScenario(params);
+  const code = shareCode();
   $('share-code').value = code;
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => { if (readHash() !== code) { try { location.replace('#' + code); } catch (e) { /* link sharing unavailable */ } } }, 250);
 }
 function loadScenario(s) {
   params = s.params; assume = s.assume; activePreset = matchPreset(params);
+  if (s.cmp) {
+    if (s.cmp.id === 'pinned') { pinned = { name: t('cmp.shared'), params: s.cmp.params }; cmpId = 'pinned'; }
+    else cmpId = s.cmp.id;
+  }
   renderPresets(); renderControls(); recompute();
 }
 window.addEventListener('hashchange', () => {
-  const s = decodeScenario(readHash());
-  if (s && encodeScenario(s.params, s.assume) !== encodeScenario(params)) { loadScenario(s); noteOldModel(s); }
+  const s = decodeShare(readHash());
+  if (s && readHash() !== shareCode()) { loadScenario(s); noteLink(s); }
 });
+// Notices about a shared link, shown at the top of the page (the share panel may be folded away).
+function showLinkNote(msg) { const el = $('link-note'); el.textContent = msg; el.hidden = !msg; }
 // A link made with an older model still loads, but its numbers may differ from what the sender saw.
 function noteOldModel(s) {
   if (!s || s.modelVersion >= MODEL_VERSION_NUM) return;
   const v = '0.' + s.modelVersion;
-  $('share-status').textContent = lang === 'hi'
+  const msg = lang === 'hi'
     ? `यह लिंक मॉडल के पुराने संस्करण (${v}) से बना था। मॉडल अब ${MODEL_VERSION} है, इसलिए संख्याएँ भेजने वाले को दिखी संख्याओं से अलग हो सकती हैं। बदलाव CHANGELOG.md में दर्ज हैं।`
     : `This link was made with an earlier model version (${v}). The model is now version ${MODEL_VERSION}, so the numbers may differ from what the sender saw. Changes are listed in CHANGELOG.md.`;
+  $('share-status').textContent = msg; showLinkNote(msg);
+}
+function noteLink(s) {
+  showLinkNote('');
+  if (s && s.cmp && s.cmp.bad) showLinkNote(t('link.badCmp'));
+  noteOldModel(s);
 }
 async function copyWith(text, statusId, boxId, label) {
   const box = $(boxId);
@@ -1713,7 +2106,12 @@ function describeChanges(p, b) {
   return out;
 }
 const todayText = () => new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-function assumeText() { return `Assumptions: ${assume.pass}% of tax changes passed on to prices; ${assume.elastic ? 'people buy less when prices rise' : 'quantities bought do not change'}.`; }
+function assumeText() {
+  return `Assumptions: ${assume.pass}% of tax changes passed on to prices; ${assume.elastic ? 'people buy less when prices rise' : 'quantities bought do not change'}; ` +
+    `poverty line: ${STR.en['pov.' + (assume.pov || 'ill')]} (₹${fmtIN(last ? last.povertyLine : 2000)} per person a month); ` +
+    `${assume.other ? 'taxes that no control changes (corporate tax, fuel taxes already in prices, state excise, electricity duty) are included in burdens' : 'taxes that no control changes are left out'}.`;
+}
+const povertyLineFor = () => last ? { id: assume.pov || 'ill', rsPerPersonMonth: last.povertyLine } : null;
 function renderReport() {
   if (!last) return;
   $('report').setAttribute('lang', 'en');
@@ -1728,11 +2126,11 @@ function reportHtml() {
   const html = `<h1>${esc(scenarioName())}</h1><p class="meta">Budget Lens India · compared with ${esc(cmpLower())} · ${todayText()} · illustrative prototype estimates</p>` +
     '<h3>What changes</h3>' + (changes.length ? `<ul>${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p>Nothing. This scenario is the same as the comparison.</p>') +
     `<h3>Headline results</h3><div class="kpis">` +
-    kp('Budget impact', Math.abs(net) < 1 ? 'No change' : signedCrore(net), (net > 0 ? 'More revenue a year' : net < 0 ? 'Cost a year' : '') + esc(rng)) +
+    kp('Budget impact', Math.abs(net) < 1 ? 'No change' : signedCrore(net), (net > 0 ? 'More revenue a year' : net < 0 ? 'Cost a year' : '') + esc(rng) + (sellersText(r) ? '<br>' + esc(sellersText(r)) : '')) +
     kp('Households better off', fmtIN(r.gainShare * 100, 1) + '%', fmtIN(r.loseShare * 100, 1) + '% worse off') +
     kp('Inequality (Gini)', r.gini.next.toFixed(3), 'Was ' + r.gini.base.toFixed(3)) +
     kp('Below poverty line', fmtIN(r.poverty.next * 100, 1) + '%', 'Was ' + fmtIN(r.poverty.base * 100, 1) + '%') + '</div>' +
-    `<h3>Change in disposable income by income group</h3>${decileSvg(r)}` +
+    `<h3>Change in disposable income by income group</h3>${decileSvg(r, chartWidth('report', 260, 720), ranges && ranges.dec)}` +
     `<h3>Results by decile</h3><div class="tablewrap"><table>${decTableHtml(r)}</table></div>` +
     `<h3>Method</h3><p class="method">6,000 model households calibrated to HCES 2023-24 published tables (MoSPI), scaled to 142 crore people, with a top-income correction. ${esc(assumeText())} Ranges come from 16 alternative model populations. These are illustrative estimates, not official figures.</p>`;
   return html;
@@ -1746,18 +2144,24 @@ function reportTextEn() {
     `- Budget impact: ${Math.abs(net) < 1 ? 'no change' : (net > 0 ? 'raises ' : 'costs ') + crore(net) + ' a year'}${ranges ? ` (range ${signedCrore(ranges.net[0])} to ${signedCrore(ranges.net[1])})` : ''}`,
     `- Households better off: ${fmtIN(r.gainShare * 100, 1)}%; worse off: ${fmtIN(r.loseShare * 100, 1)}%`,
     `- Inequality (Gini of disposable income): ${r.gini.base.toFixed(3)} → ${r.gini.next.toFixed(3)}`,
-    `- People below ₹2,000 a month: ${fmtIN(r.poverty.base * 100, 1)}% → ${fmtIN(r.poverty.next * 100, 1)}%`,
+    ...(sellersText(r) ? [`- ${sellersText(r)}`] : []),
+    `- People below ₹${fmtIN(r.povertyLine)} a month (${t('pov.' + (assume.pov || 'ill'))}): ${fmtIN(r.poverty.base * 100, 1)}% → ${fmtIN(r.poverty.next * 100, 1)}%`,
     '', '## By income decile (1 = poorest)', '| Decile | Change per household, ₹ a year | Change, % |', '| --- | --- | --- |');
   r.deciles.forEach(d => out.push(`| ${d.decile} | ${money(d.changeRs)} | ${signed(d.changePct, 2)}% |`));
-  out.push('', assumeText(), `Scenario code: ${encodeScenario(params)}`, 'Illustrative prototype estimates from 6,000 model households calibrated to HCES 2023-24 (MoSPI). Not official figures.');
+  out.push('', assumeText(), `Scenario code: ${shareCode()}`, 'Illustrative prototype estimates from 6,000 model households calibrated to HCES 2023-24 (MoSPI). Not official figures.');
   return out.join('\n');
 }
 
 // ---------- My household ----------
 const ME_KEY = 'budgetlens-me-v2';
 const ALL_SPEND = MODEL.CATS.concat(MODEL.OTHER);
+// p: per earner, whether the income is salary or pension, age band and old-regime deductions.
+// cg: capital gains taxed at special rates, all counted for earner 1.
+const newEarner = () => ({ sal: true, age: 'u60', c80: 0, other: 0 });
+const AGES = ['u60', 's60', 's80'];
 let me = {
   area: 'urban', size: 4, earners: [900000, 400000], mgn: false, farmer: false, spend: {},
+  p: [newEarner(), newEarner()], cg: { stcg: 0, ltcgEq: 0, ltcgOther: 0 },
   items: [
     { name: 'Refrigerator', price: 28000, cat: 'durables' },
     { name: 'Biscuits and snacks (a month)', price: 600, cat: 'packaged' },
@@ -1788,8 +2192,10 @@ function loadMe() {
     me.size = Math.round(n(m.size, 1, 20)) || 1;
     if (Array.isArray(m.earners)) me.earners = [n(m.earners[0], 0, 1e10), n(m.earners[1], 0, 1e10)];
     me.mgn = m.mgn === true; me.farmer = m.farmer === true;
-    me.ded80c = n(m.ded80c != null ? m.ded80c : 0, 0, 1e7);
-    me.dedOther = n(m.dedOther != null ? m.dedOther : (m.ded || 0), 0, 1e8);
+    const earner = x => ({ sal: !(x && x.sal === false), age: x && AGES.includes(x.age) ? x.age : 'u60', c80: n(x && x.c80, 0, 1e7), other: n(x && x.other, 0, 1e8) });
+    if (Array.isArray(m.p)) me.p = [earner(m.p[0]), earner(m.p[1])];
+    else me.p = [earner({ c80: m.ded80c, other: m.dedOther != null ? m.dedOther : m.ded }), newEarner()]; // saved before earner 2 had deductions
+    if (m.cg && typeof m.cg === 'object') me.cg = { stcg: n(m.cg.stcg, 0, 1e10), ltcgEq: n(m.cg.ltcgEq, 0, 1e10), ltcgOther: n(m.cg.ltcgOther, 0, 1e10) };
     me.spend = {};
     if (m.spend && typeof m.spend === 'object') for (const k of spendKeys) me.spend[k] = n(m.spend[k], 0, 1e9);
     if (Array.isArray(m.items)) me.items = m.items.slice(0, 50).filter(it => it && typeof it === 'object').map(it => ({
@@ -1806,8 +2212,16 @@ function renderMeInputs() {
   $('me-e2').value = me.earners[1] || 0;
   $('me-mgn').checked = !!me.mgn;
   $('me-farmer').checked = !!me.farmer;
-  $('me-ded80c').value = me.ded80c || 0;
-  $('me-ded-other').value = me.dedOther || 0;
+  me.p.forEach((x, i) => {
+    const s = i === 0 ? '' : '2';
+    $('me-sal' + (i + 1)).checked = x.sal;
+    $('me-age' + (i + 1)).innerHTML = AGES.map(a => `<option value="${a}"${a === x.age ? ' selected' : ''}>${esc(t('age.' + a))}</option>`).join('');
+    $('me-ded80c' + s).value = x.c80 || 0;
+    $('me-ded-other' + s).value = x.other || 0;
+  });
+  $('me-stcg').value = me.cg.stcg || 0;
+  $('me-ltcg-eq').value = me.cg.ltcgEq || 0;
+  $('me-ltcg-other').value = me.cg.ltcgOther || 0;
   $('me-spend').innerHTML = ALL_SPEND.map(c => {
     const note = c.id === 'fuel' ? t('me.outside') : c.id === 'exempt' ? t('me.exemptNote') : t('me.gstNow', { r: CURRENT_LAW.gst[c.id] });
     return `<div class="field"><label for="me-sp-${c.id}">${esc(t('cat.' + c.id))}<small>${esc(note)}</small></label><input type="number" id="me-sp-${c.id}" data-sp="${c.id}" min="0" step="100" value="${esc(String(me.spend[c.id] || 0))}"></div>`;
@@ -1843,7 +2257,9 @@ function renderItemResults() {
   });
 }
 function renderMe() {
-  const r = MODEL.personal(POP, { urban: me.area === 'urban', size: me.size, earners: [me.earners[0] || 0, me.earners[1] || 0], spend: me.spend, mgn: me.mgn, farmer: me.farmer, ded: { c80: me.ded80c || 0, d80: 0, nps: 0, hl: 0, tta: 0, hra: me.dedOther || 0 } }, cmpParams(), params, CURRENT_LAW.gst, assume);
+  const persons = me.p.map((x, i) => ({ gross: me.earners[i] || 0, salaried: x.sal, age: x.age,
+    ded: { c80: x.c80 || 0, d80: 0, nps: 0, hl: 0, tta: 0, hra: x.other || 0 }, cg: i === 0 ? me.cg : null }));
+  const r = MODEL.personal(POP, { urban: me.area === 'urban', size: me.size, persons, spend: me.spend, mgn: me.mgn, farmer: me.farmer }, cmpParams(), params, CURRENT_LAW.gst, assume);
   const b = r.base, n = r.next, delta = n.disp - b.disp;
   const pct = b.disp > 0 ? delta / b.disp * 100 : 0;
   const top = (1 - r.percentile) * 100, c = cmpCap();
@@ -1867,7 +2283,7 @@ function renderMe() {
   const g = spendYr > 0 ? b.gst / spendYr * 100 : 0;
   const nat = me.area === 'urban' ? MODEL.AVG_MPCE.urban : MODEL.AVG_MPCE.rural;
   $('me-learn').innerHTML = tr('me.learn', {
-    m: '₹' + fmtIN(r.mpce), area: t('me.' + me.area).toLowerCase(), nat: '₹' + fmtIN(nat), pct: fmtIN(Math.min(99.9, r.percentile * 100), 0),
+    m: '₹' + fmtIN(r.mpce), area: t('me.' + me.area).toLowerCase(), nat: '₹' + fmtIN(nat), pct: fmtIN(Math.floor(Math.min(99, r.percentile * 100)), 0), // never "more than 100% of people"
     g: fmtIN(g, 1), c: esc(cmpLower()),
     itTxt: b.it > 0 ? t('me.learn.it', { v: fmtIN(b.it / Math.max(1, r.income) * 100, 1) }) : t('me.learn.noIt', { c: esc(cmpLower()) })
   });
@@ -1878,19 +2294,19 @@ function renderMe() {
 const CHALLENGES = [
   { id: 'pov', en: ['Halve poverty for under ₹2 lakh crore a year', 'Cut the share of people below the poverty line to half of today\'s level, at a net cost of no more than ₹2,00,000 crore.', 'Target help at the poorest: a cash transfer or more free grain for the poorest 30–50% is cheaper than a universal one.'],
     hi: ['₹2 लाख करोड़ से कम में गरीबी आधी करें', 'गरीबी रेखा से नीचे लोगों का हिस्सा आज के आधे तक लाएँ, शुद्ध लागत ₹2,00,000 करोड़ से अधिक न हो।', 'मदद सबसे गरीबों पर केंद्रित करें: सबसे गरीब 30–50% को नकद या अधिक मुफ्त अनाज सार्वभौमिक योजना से सस्ता है।'],
-    check: r => [r.poverty.next <= r.poverty.base / 2 && r.revenue.net >= -2e5, `Poverty ${fmtIN(r.poverty.base * 100, 1)}% → ${fmtIN(r.poverty.next * 100, 1)}%; budget ${signedCrore(r.revenue.net)}`] },
+    check: r => [r.poverty.next <= r.poverty.base / 2 && r.revenue.net >= -2e5, t('ch.st.pov', { a: fmtIN(r.poverty.base * 100, 1) + '%', b: fmtIN(r.poverty.next * 100, 1) + '%', c: signedCrore(r.revenue.net) })] },
   { id: 'prog', en: ['Make GST less regressive without losing money', 'Change only GST rates so the poorest decile gains, the richest decile pays more, and the government collects at least as much as today.', 'Cut GST to zero on what the poor buy most (packaged food, clothing) and raise it on what richer households buy (durables, services).'],
     hi: ['पैसा गँवाए बिना जीएसटी को कम प्रतिगामी बनाएँ', 'केवल जीएसटी दरें ऐसे बदलें कि सबसे गरीब दशमक को लाभ हो, सबसे अमीर दशमक अधिक चुकाए, और सरकार की आय आज जितनी या अधिक रहे।', 'गरीब जो सबसे ज़्यादा खरीदते हैं (पैकेटबंद भोजन, कपड़े) उस पर जीएसटी शून्य करें और अमीर जो खरीदते हैं (टिकाऊ सामान, सेवाएँ) उस पर बढ़ाएँ।'],
-    check: r => [r.deciles[0].changePct > 0.02 && r.deciles[9].changePct < 0 && r.revenue.net >= 0, `Decile 1 ${signed(r.deciles[0].changePct, 2)}%, decile 10 ${signed(r.deciles[9].changePct, 2)}%; budget ${signedCrore(r.revenue.net)}`] },
+    check: r => [r.deciles[0].changePct > 0.02 && r.deciles[9].changePct < 0 && r.revenue.net >= 0, t('ch.st.prog', { a: signed(r.deciles[0].changePct, 2) + '%', b: signed(r.deciles[9].changePct, 2) + '%', c: signedCrore(r.revenue.net) })] },
   { id: 'raise', en: ['Raise ₹50,000 crore and protect the poorest half', 'Collect at least ₹50,000 crore more a year while no decile from 1 to 5 loses more than 0.1% of income.', 'Taxes on the top of the income distribution raise money without touching the bottom half.'],
     hi: ['₹50,000 करोड़ जुटाएँ और सबसे गरीब आधे को बचाएँ', 'हर साल कम से कम ₹50,000 करोड़ अधिक जुटाएँ, जबकि दशमक 1 से 5 में किसी की आय 0.1% से अधिक न घटे।', 'सबसे ऊँची आय पर कर निचले आधे को छुए बिना पैसा जुटाते हैं।'],
-    check: r => [r.revenue.net >= 5e4 && r.deciles.slice(0, 5).every(d => d.changePct >= -0.1), `Budget ${signedCrore(r.revenue.net)}; worst of deciles 1–5 ${signed(Math.min(...r.deciles.slice(0, 5).map(d => d.changePct)), 2)}%`] },
+    check: r => [r.revenue.net >= 5e4 && r.deciles.slice(0, 5).every(d => d.changePct >= -0.1), t('ch.st.raise', { c: signedCrore(r.revenue.net), a: signed(Math.min(...r.deciles.slice(0, 5).map(d => d.changePct)), 2) + '%' })] },
   { id: 'gini', en: ['Cut inequality at no net cost', 'Lower the Gini by at least 0.010 while the budget impact stays at zero or better.', 'Raise the top rate, but close the old tax regime too: otherwise high earners switch to it and pay less. Then give part of the money to the poorest.'],
     hi: ['बिना शुद्ध लागत के असमानता घटाएँ', 'गिनी को कम से कम 0.010 घटाएँ, जबकि बजट पर असर शून्य या बेहतर रहे।', 'सबसे ऊँची दर बढ़ाएँ, पर पुरानी कर व्यवस्था भी बंद करें: वरना ऊँची आय वाले उसमें जाकर कम कर देंगे। फिर उस पैसे का कुछ हिस्सा सबसे गरीबों को दें।'],
-    check: r => [r.gini.base - r.gini.next >= 0.01 && r.revenue.net >= 0, `Gini ${r.gini.base.toFixed(3)} → ${r.gini.next.toFixed(3)}; budget ${signedCrore(r.revenue.net)}`] },
+    check: r => [r.gini.base - r.gini.next >= 0.01 && r.revenue.net >= 0, t('ch.st.gini', { a: r.gini.base.toFixed(3), b: r.gini.next.toFixed(3), c: signedCrore(r.revenue.net) })] },
   { id: 'rural', en: ['Help the rural poor for under ₹50,000 crore', 'Raise incomes of each of the poorest three deciles by at least 1.5% using the rural jobs guarantee and PM-KISAN, at a net cost under ₹50,000 crore.', 'The rural jobs guarantee reaches poorer households than PM-KISAN, which pays every farmer family the same. Try moving money from one to the other.'],
     hi: ['₹50,000 करोड़ से कम में ग्रामीण गरीबों की मदद करें', 'ग्रामीण रोज़गार गारंटी और पीएम-किसान से सबसे गरीब तीनों दशमकों में हर एक की आय कम से कम 1.5% बढ़ाएँ, शुद्ध लागत ₹50,000 करोड़ से कम।', 'ग्रामीण रोज़गार गारंटी पीएम-किसान से अधिक गरीब परिवारों तक पहुँचता है, जो हर किसान परिवार को बराबर देता है। पैसा एक से दूसरे में ले जाकर देखें।'],
-    check: r => [r.deciles.slice(0, 3).every(d => d.changePct >= 1.5) && r.revenue.net >= -5e4, `Deciles 1–3 ${r.deciles.slice(0, 3).map(d => signed(d.changePct, 1) + '%').join(', ')}; budget ${signedCrore(r.revenue.net)}`] }
+    check: r => [r.deciles.slice(0, 3).every(d => d.changePct >= 1.5) && r.revenue.net >= -5e4, t('ch.st.rural', { a: r.deciles.slice(0, 3).map(d => signed(d.changePct, 1) + '%').join(', '), c: signedCrore(r.revenue.net) })] }
 ];
 // One working answer per challenge (each verified in browser testing), so every challenge is achievable.
 const SOLUTIONS = {
@@ -1898,7 +2314,9 @@ const SOLUTIONS = {
   prog: p => { Object.assign(p.gst, { packaged: 0, clothing: 0, durables: 28, services: 28 }); },
   raise: p => { p.tax.slabs.splice(p.tax.slabs.length - 1, 1, { upto: 50 * L, rate: 30 }, { upto: null, rate: 40 }); },
   gini: p => { p.old.allowed = false; p.tax.slabs.splice(p.tax.slabs.length - 1, 1, { upto: 50 * L, rate: 30 }, { upto: null, rate: 40 }); p.transfer = { amount: 200, coverage: '3' }; },
-  rural: p => { p.mgnrega.days = 100; p.kisan = 0; }
+  // 100 days at ₹320 (was ₹285, which left decile 3 at +1.42% from model 0.6): meets the goal on the main
+  // population and all 16 alternatives (lowest +1.79%) for about ₹46,500 crore.
+  rural: p => { p.mgnrega.days = 100; p.mgnrega.wage = 320; p.kisan = 0; }
 };
 let solvedMsg = '';
 function renderChallenges() {
@@ -2021,6 +2439,7 @@ function applyMode() {
 function applyView() {
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
   for (const v of ['country', 'me', 'learn', 'report']) $(v + '-view').hidden = view !== v;
+  if (view === 'country' && last) { renderDecileChart(); renderBurdenChart(last); } // drawn at the width now visible
   if (view === 'report') renderReport();
   if (view === 'learn') renderLearnView();
   try { localStorage.setItem('budgetlens-view', view); } catch (e) { /* storage unavailable */ }
@@ -2032,7 +2451,7 @@ function csv() {
   last.deciles.forEach(x => lines.push([x.decile, Math.round(x.households), Math.round(x.avgIncome), Math.round(x.changeRs), x.changePct.toFixed(3), x.itPct.toFixed(3), x.gstPct.toFixed(3), Math.round(x.transfer)].join(',')));
   lines.push(`# net_budget_impact_rs_crore,${Math.round(last.revenue.net)}`);
   if (ranges) lines.push(`# range_rs_crore,${Math.round(ranges.net[0])},${Math.round(ranges.net[1])}`);
-  lines.push(`# scenario_code,${encodeScenario(params)}`);
+  lines.push(`# scenario_code,${shareCode()}`);
   return lines.join('\n');
 }
 
@@ -2044,31 +2463,48 @@ $('presets').addEventListener('click', e => {
   renderPresets(); renderControls(); recompute();
 });
 const numIn = (el, min, max) => { const v = Number(el.value); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min; };
-$('std').addEventListener('input', e => { params.tax.stdDeduction = numIn(e.target, 0, 1e7); changed(); });
-$('rebate').addEventListener('input', e => { params.tax.rebateLimit = numIn(e.target, 0, 1e9); changed(); });
+// Number boxes apply as you type. An empty box (half-way through retyping) is ignored, and leaving a box
+// empty or invalid puts the current value back, so clearing a box never silently applies 0.
+function bindNum(id, min, max, get, set, after) {
+  const el = $(id);
+  el.addEventListener('input', () => { if (el.value === '' || !Number.isFinite(Number(el.value))) return; set(numIn(el, min, max)); after(); });
+  el.addEventListener('change', () => { const v = Number(el.value); if (el.value === '' || !Number.isFinite(v) || v !== numIn(el, min, max)) el.value = get(); });
+}
+bindNum('std', 0, 1e7, () => params.tax.stdDeduction, v => { params.tax.stdDeduction = v; }, changed);
+bindNum('rebate', 0, 1e9, () => params.tax.rebateLimit, v => { params.tax.rebateLimit = v; }, changed);
 $('surcharge').addEventListener('change', e => { params.tax.surcharge = e.target.checked; changed(); });
 // Rates apply as you type; slab limits apply when you leave the box (Enter or Tab), so a
 // half-typed number such as "1" on the way to "12" never puts the slabs out of order.
 $('slabs').addEventListener('input', e => {
-  const i = Number(e.target.dataset.i), k = e.target.dataset.k; if (k !== 'rate') return;
+  const i = Number(e.target.dataset.i), k = e.target.dataset.k; if (k !== 'rate' || e.target.value === '') return;
   const v = Number(e.target.value); if (!Number.isFinite(v) || v < 0) return;
   params.tax.slabs[i].rate = Math.min(100, v);
   changed();
 });
+// Leaving a slab box updates the other boxes in place instead of redrawing them, so keyboard focus moves on
+// to the next box as expected (redrawing would drop focus back to the top of the page).
 $('slabs').addEventListener('change', e => {
   const i = Number(e.target.dataset.i), k = e.target.dataset.k;
-  if (k === 'upto') { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 0) params.tax.slabs[i].upto = v * L; markCustom(); }
+  if (!k) return;
   const s = params.tax.slabs;
-  for (let i = 1; i < s.length - 1; i++) if (s[i].upto <= s[i - 1].upto) s[i].upto = s[i - 1].upto + L;
-  renderControls(); recompute();
+  if (k === 'rate') { if (e.target.value === '' || !Number.isFinite(Number(e.target.value))) e.target.value = s[i].rate; return; }
+  const v = Number(e.target.value);
+  if (e.target.value !== '' && Number.isFinite(v) && v >= 0) s[i].upto = v * L;
+  for (let j = 1; j < s.length - 1; j++) if (s[j].upto <= s[j - 1].upto) s[j].upto = s[j - 1].upto + L;
+  s.forEach((x, j) => {
+    const up = $('slab-upto-' + j); if (up && Number(up.value) * L !== x.upto) up.value = x.upto / L;
+    const from = $('slab-from-' + j); if (from) from.textContent = `${lakh(j === 0 ? 0 : s[j - 1].upto)} ${t('slab.to')}`;
+  });
+  markCustom(); recompute();
 });
 $('slabs').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; params.tax.slabs.splice(Number(b.dataset.del), 1); markCustom(); renderControls(); recompute(); });
+// A new slab splits the top band at the rate it already has, so adding one changes nothing until you edit it.
 $('add-slab').addEventListener('click', () => {
   const s = params.tax.slabs, lastS = s[s.length - 1];
   const prevUpto = s.length > 1 ? s[s.length - 2].upto : 0;
   s.splice(s.length - 1, 0, { upto: prevUpto + 10 * L, rate: lastS.rate });
-  lastS.rate = Math.min(60, lastS.rate + 5);
   markCustom(); renderControls(); recompute();
+  const box = $('slab-rate-' + (s.length - 2)); if (box) box.focus();
 });
 $('gst').addEventListener('change', e => {
   const c = e.target.dataset.cat; if (!c) return;
@@ -2077,7 +2513,7 @@ $('gst').addEventListener('change', e => {
   if (params.gstItems) for (const it of MODEL.GST_ITEMS[c]) delete params.gstItems[it.id];
   changed();
 });
-$('fuel').addEventListener('input', e => { params.fuel = numIn(e.target, -50, 100); changed(); });
+bindNum('fuel', -50, 100, () => params.fuel, v => { params.fuel = v; }, changed);
 $('tr-amt').addEventListener('input', e => {
   params.transfer.amount = Number(e.target.value);
   $('tr-amt-out').textContent = t('f.trAmt.s', { v: '₹' + fmtIN(params.transfer.amount) });
@@ -2085,17 +2521,28 @@ $('tr-amt').addEventListener('input', e => {
   changed();
 });
 $('tr-cov').addEventListener('change', e => { params.transfer.coverage = e.target.value; changed(); });
-$('pds-kg').addEventListener('input', e => { params.pds.kg = numIn(e.target, 0, 50); changed(); });
+bindNum('pds-kg', 0, 50, () => params.pds.kg, v => { params.pds.kg = v; }, changed);
 $('pds-cov').addEventListener('change', e => { params.pds.coverage = e.target.value; changed(); });
-$('mgn-wage').addEventListener('input', e => { params.mgnrega.wage = numIn(e.target, 0, 5000); changed(); });
-$('mgn-days').addEventListener('input', e => { params.mgnrega.days = numIn(e.target, 0, 365); changed(); });
-$('kisan').addEventListener('input', e => { params.kisan = numIn(e.target, 0, 1e6); changed(); });
+bindNum('mgn-wage', 0, 5000, () => params.mgnrega.wage, v => { params.mgnrega.wage = v; }, changed);
+bindNum('mgn-days', 0, 365, () => params.mgnrega.days, v => { params.mgnrega.days = v; }, changed);
+bindNum('kisan', 0, 1e6, () => params.kisan, v => { params.kisan = v; }, changed);
 $('old-allowed').addEventListener('change', e => { params.old.allowed = e.target.checked; changed(); });
-$('cap80c').addEventListener('input', e => { params.old.cap80C = numIn(e.target, 0, 1e6); changed(); });
+bindNum('cap80c', 0, 1e6, () => params.old.cap80C, v => { params.old.cap80C = v; }, changed);
 $('econ').addEventListener('change', e => { assume.econ = e.target.value; recompute(); });
-$('me-ded80c').addEventListener('input', e => { me.ded80c = Math.max(0, Number(e.target.value) || 0); saveMe(); renderMe(); });
-$('me-ded-other').addEventListener('input', e => { me.dedOther = Math.max(0, Number(e.target.value) || 0); saveMe(); renderMe(); });
-$('pass').addEventListener('input', e => { assume.pass = numIn(e.target, 0, 100); valCache = null; recompute(); });
+$('pov').addEventListener('change', e => { assume.pov = e.target.value; valCache = null; recompute(); if (view === 'learn') renderLearnView(); });
+$('other').addEventListener('change', e => { assume.other = e.target.checked; valCache = null; recompute(); });
+const meNum = (id, set) => $(id).addEventListener('input', e => { set(Math.max(0, Number(e.target.value) || 0)); saveMe(); renderMe(); });
+[0, 1].forEach(i => {
+  const s = i === 0 ? '' : '2';
+  meNum('me-ded80c' + s, v => { me.p[i].c80 = v; });
+  meNum('me-ded-other' + s, v => { me.p[i].other = v; });
+  $('me-sal' + (i + 1)).addEventListener('change', e => { me.p[i].sal = e.target.checked; saveMe(); renderMe(); });
+  $('me-age' + (i + 1)).addEventListener('change', e => { me.p[i].age = AGES.includes(e.target.value) ? e.target.value : 'u60'; saveMe(); renderMe(); });
+});
+meNum('me-stcg', v => { me.cg.stcg = v; });
+meNum('me-ltcg-eq', v => { me.cg.ltcgEq = v; });
+meNum('me-ltcg-other', v => { me.cg.ltcgOther = v; });
+bindNum('pass', 0, 100, () => assume.pass, v => { assume.pass = v; valCache = null; }, () => recompute());
 $('elastic').addEventListener('change', e => { assume.elastic = e.target.checked; valCache = null; recompute(); });
 $('cmp').addEventListener('change', e => { cmpId = e.target.value; recompute(); });
 $('pin').addEventListener('click', () => {
@@ -2103,18 +2550,45 @@ $('pin').addEventListener('click', () => {
   cmpId = 'pinned'; recompute();
   $('share-status').textContent = lang === 'hi' ? 'पिन हो गया। अब सेटिंग बदलने पर परिणाम इससे तुलना करेंगे।' : 'Pinned. Change the settings and results will compare against it.';
 });
-$('copy-code').addEventListener('click', () => copyWith(encodeScenario(params), 'share-status', 'share-code', lang === 'hi' ? 'कोड' : 'Scenario code'));
+$('copy-code').addEventListener('click', () => copyWith(shareCode(), 'share-status', 'share-code', lang === 'hi' ? 'कोड' : 'Scenario code'));
 $('load-btn').addEventListener('click', () => {
-  const s = decodeScenario($('load-code').value);
-  if (!s) { $('share-status').textContent = lang === 'hi' ? 'यह कोड मान्य नहीं है। कोड b4- से शुरू होते हैं (पुराने b1-, b2-, b3- भी चलते हैं) और "कोड कॉपी करें" बटन से मिलते हैं।' : 'That code is not valid. Codes start with b4- (older b1-, b2-, b3- also work) and come from the Copy code button.'; return; }
-  loadScenario(s); $('share-status').textContent = lang === 'hi' ? 'परिदृश्य लोड हो गया।' : 'Scenario loaded.'; noteOldModel(s);
+  const s = decodeShare($('load-code').value);
+  if (!s) { $('share-status').textContent = lang === 'hi' ? 'यह कोड मान्य नहीं है। कोड b5- से शुरू होते हैं (पुराने b1- से b4- भी चलते हैं) और "कोड कॉपी करें" बटन से मिलते हैं।' : 'That code is not valid. Codes start with b5- (older b1- to b4- also work) and come from the Copy code button.'; return; }
+  loadScenario(s); $('share-status').textContent = lang === 'hi' ? 'परिदृश्य लोड हो गया।' : 'Scenario loaded.'; noteLink(s);
 });
 $('copy-report').addEventListener('click', () => copyWith(reportText(), 'report-status', 'report-box', lang === 'hi' ? 'रिपोर्ट' : 'Report'));
+function jsonExport() {
+  return JSON.stringify({ modelVersion: MODEL_VERSION, shareCode: shareCode(), params, assume, comparedWith: cmpId,
+    comparison: cmpId === 'pinned' && pinned ? pinned.params : undefined,
+    results: last ? { revenue: last.revenue, gini: last.gini, poverty: last.poverty, povertyLine: povertyLineFor(), progress: last.progress, deciles: last.deciles,
+      burdenByIncome: last.burdenByIncome, burdenByCons: last.burdenByCons, otherTaxes: last.otherTaxes, ranges } : null }, null, 2);
+}
+// Saves text as a file. Some embedded browsers block downloads; the text is then shown to copy instead.
+function download(name, text, type, statusId, boxId) {
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    $(statusId).textContent = t('dl.done', { f: name });
+  } catch (e) { copyWith(text, statusId, boxId, name); }
+}
+const fileStem = () => 'budget-lens-' + (activePreset === 'custom' ? 'custom' : activePreset) + '-' + new Date().toISOString().slice(0, 10);
 $('copy-csv').addEventListener('click', () => copyWith(csv(), 'copy-status', 'export-box', t('table.title')));
-$('copy-json').addEventListener('click', () => copyWith(JSON.stringify({ modelVersion: MODEL_VERSION, params, assume, comparedWith: cmpId,
-  results: last ? { revenue: last.revenue, gini: last.gini, poverty: last.poverty, progress: last.progress, deciles: last.deciles,
-    burdenByIncome: last.burdenByIncome, burdenByCons: last.burdenByCons, ranges } : null }, null, 2), 'copy-status', 'export-box', 'Scenario'));
-const smooth = () => (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
+$('copy-json').addEventListener('click', () => copyWith(jsonExport(), 'copy-status', 'export-box', 'Scenario'));
+$('dl-csv').addEventListener('click', () => download(fileStem() + '.csv', csv(), 'text/csv', 'copy-status', 'export-box'));
+$('dl-json').addEventListener('click', () => download(fileStem() + '.json', jsonExport(), 'application/json', 'copy-status', 'export-box'));
+$('dl-report').addEventListener('click', () => download(fileStem() + '.md', reportText(), 'text/markdown', 'report-status', 'report-box'));
+$('print-report').addEventListener('click', () => { renderReport(); window.print(); });
+// Redraw the width-dependent charts when the window size changes (phone rotation, resizing).
+let resizeTimer = null, lastWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (last) { renderDecileChart(); renderBurdenChart(last); } if (view === 'report') renderReport(); }, 150);
+});
+const smooth = () =>(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
 $('jump-controls').addEventListener('click', () => $('controls').scrollIntoView({ behavior: smooth() }));
 $('jump-results').addEventListener('click', () => document.querySelector('.viewbar').scrollIntoView({ behavior: smooth() }));
 document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; applyMode(); }));
@@ -2146,12 +2620,15 @@ try {
   const v = localStorage.getItem('budgetlens-view'); if (['country', 'me', 'learn', 'report'].includes(v)) view = v;
 } catch (e) { /* storage unavailable */ }
 if (!loadMe()) me.spend = typicalSpend();
-const fromLink = decodeScenario(readHash());
-if (fromLink) { params = fromLink.params; assume = fromLink.assume; activePreset = matchPreset(params); }
-else { params = PRESETS.find(p => p.id === 'ubi').make(); activePreset = 'ubi'; }
+const fromLink = decodeShare(readHash());
+if (fromLink) {
+  params = fromLink.params; assume = fromLink.assume; activePreset = matchPreset(params);
+  if (fromLink.cmp.id === 'pinned') { pinned = { name: t('cmp.shared'), params: fromLink.cmp.params }; cmpId = 'pinned'; } else cmpId = fromLink.cmp.id;
+} else { params = PRESETS.find(p => p.id === 'ubi').make(); activePreset = 'ubi'; }
 $('m-top').textContent = (MODEL.DEFAULT_OPT.topShare * 100) + '%';
 $('m-alpha').textContent = MODEL.DEFAULT_OPT.topAlpha;
 $('m-version').textContent = MODEL_VERSION;
 applyStatic(); renderPresets(); renderControls(); applyMode(); renderMeInputs(); applyView(); recompute();
-noteOldModel(fromLink);
+if (fromLink) noteLink(fromLink);
+else if (readHash()) showLinkNote(t('link.bad')); // a link was given but could not be read
 </script>
