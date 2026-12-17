@@ -4,90 +4,85 @@
    "label": "Consumer price inflation, CPI (base 2024), All India",
    "latest": {
     "year": 2026,
-    "month": "October",
+    "month": "November",
     "general": {
      "rural": {
-      "index": 110.73,
-      "inflation": 6.63
+      "index": 111.18,
+      "inflation": 6.74
      },
      "urban": {
-      "index": 109.22,
-      "inflation": 5.41
+      "index": 109.5,
+      "inflation": 5.46
      },
      "combined": {
-      "index": 110.05,
-      "inflation": 6.09
+      "index": 110.43,
+      "inflation": 6.17
      }
     },
     "divisions": [
      {
       "division": "Food and beverages",
-      "index": 112.78,
-      "inflation": 8.51
+      "index": 113.44,
+      "inflation": 8.64
      },
      {
       "division": "Paan, tobacco and intoxicants",
-      "index": 108.95,
-      "inflation": 4.93
+      "index": 109.34,
+      "inflation": 5.15
      },
      {
       "division": "Clothing and footwear",
-      "index": 110.52,
-      "inflation": 4.96
+      "index": 111.57,
+      "inflation": 5.7
      },
      {
       "division": "Housing, water, electricity, gas and other fuels",
-      "index": 104.67,
-      "inflation": 2.9
+      "index": 105.05,
+      "inflation": 3.22
      },
      {
       "division": "Furnishings, household equipment and routine household maintenance",
-      "index": 106.72,
-      "inflation": 3.94
+      "index": 107.46,
+      "inflation": 4.6
      },
      {
       "division": "Health",
-      "index": 105.67,
-      "inflation": 2.05
+      "index": 106.18,
+      "inflation": 2.47
      },
      {
       "division": "Transport",
-      "index": 106.31,
-      "inflation": 5.84
+      "index": 106.55,
+      "inflation": 5.98
      },
      {
       "division": "Information and communication",
-      "index": 106.53,
-      "inflation": 3.16
+      "index": 106.79,
+      "inflation": 3.42
      },
      {
       "division": "Recreation, sport and culture",
-      "index": 105.93,
-      "inflation": 2.52
+      "index": 106.63,
+      "inflation": 2.98
      },
      {
       "division": "Education services",
-      "index": 109.19,
-      "inflation": 4.02
+      "index": 109.27,
+      "inflation": 3.86
      },
      {
       "division": "Restaurants and accommodation services",
-      "index": 115.68,
-      "inflation": 10.06
+      "index": 116.6,
+      "inflation": 10.73
      },
      {
       "division": "Personal care, social protection and miscellaneous goods and services",
-      "index": 124.5,
-      "inflation": 10.14
+      "index": 121.51,
+      "inflation": 6.87
      }
     ]
    },
    "series": [
-    {
-     "year": 2025,
-     "month": "November",
-     "inflation": null
-    },
     {
      "year": 2025,
      "month": "December",
@@ -142,23 +137,23 @@
      "year": 2026,
      "month": "October",
      "inflation": 6.09
+    },
+    {
+     "year": 2026,
+     "month": "November",
+     "inflation": 6.17
     }
    ],
-   "fetched_at": "2026-11-28T09:37:13+00:00"
+   "fetched_at": "2026-12-17T13:36:43+00:00"
   },
   "unemployment": {
    "label": "Unemployment rate, current weekly status, age 15+, All India (PLFS monthly), %",
    "latest": {
     "year": 2026,
-    "month": "October",
-    "value": 4.9
+    "month": "November",
+    "value": 4.7
    },
    "series": [
-    {
-     "year": 2025,
-     "month": "November",
-     "value": 4.7
-    },
     {
      "year": 2025,
      "month": "December",
@@ -213,9 +208,14 @@
      "year": 2026,
      "month": "October",
      "value": 4.9
+    },
+    {
+     "year": 2026,
+     "month": "November",
+     "value": 4.7
     }
    ],
-   "fetched_at": "2026-12-13T22:02:24+00:00"
+   "fetched_at": "2026-12-17T13:36:43+00:00"
   },
   "iip": {
    "label": "Index of Industrial Production, general (base 2022-23), growth %",
@@ -302,6 +302,6 @@
    "fetched_at": "2026-12-13T22:02:24+00:00"
   }
  },
- "updated_at": "2026-12-13T22:02:24+00:00",
+ "updated_at": "2026-12-17T13:36:43+00:00",
  "attribution": "Ministry of Statistics and Programme Implementation (MoSPI) / National Statistics Office, Government of India. Fetched from api.mospi.gov.in."
 }
