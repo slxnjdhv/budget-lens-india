@@ -221,17 +221,11 @@
    "label": "Index of Industrial Production, general (base 2022-23), growth %",
    "latest": {
     "year": 2026,
-    "month": "October",
-    "index": 126.3,
-    "growth": 13.2
+    "month": "November",
+    "index": 117.8,
+    "growth": 2.8
    },
    "series": [
-    {
-     "year": 2025,
-     "month": "November",
-     "index": 114.6,
-     "growth": 7.0
-    },
     {
      "year": 2025,
      "month": "December",
@@ -295,13 +289,19 @@
     {
      "year": 2026,
      "month": "October",
-     "index": 126.3,
-     "growth": 13.2
+     "index": 127.4,
+     "growth": 14.2
+    },
+    {
+     "year": 2026,
+     "month": "November",
+     "index": 117.8,
+     "growth": 2.8
     }
    ],
-   "fetched_at": "2026-12-13T22:02:24+00:00"
+   "fetched_at": "2026-12-29T15:18:33+00:00"
   }
  },
- "updated_at": "2026-12-17T13:36:43+00:00",
+ "updated_at": "2026-12-29T15:18:33+00:00",
  "attribution": "Ministry of Statistics and Programme Implementation (MoSPI) / National Statistics Office, Government of India. Fetched from api.mospi.gov.in."
 }
